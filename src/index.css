@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: #020617;
+    color: #e2e8f0;
+    overflow-x: hidden;
+  }
+}
+
+.font-tech {
+  font-family: 'JetBrains Mono', 'Chakra Petch', monospace;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Background Cyber Grid */
+.bg-tech-grid {
+  background-color: #020617;
+  background-image: 
+    linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center;
+}
+
+/* Scanline Effect */
+.scanline-overlay::before {
+  content: " ";
+  display: block;
+  position: fixed;
+  top: 0; left: 0; bottom: 0; right: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 255, 0.02), rgba(0, 0, 255, 0.02));
+  z-index: 40;
+  background-size: 100% 4px, 6px 100%;
+  pointer-events: none;
+  opacity: 0.35;
+}
+
+/* Arc Reactor Pulse & Glow */
+@keyframes reactorGlow {
+  from {
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.35), inset 0 0 10px rgba(6, 182, 212, 0.15);
+  }
+  to {
+    box-shadow: 0 0 28px rgba(6, 182, 212, 0.8), inset 0 0 18px rgba(6, 182, 212, 0.4);
+  }
+}
+
+.reactor-pulse {
+  animation: reactorGlow 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes spinTech {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin-slow {
+  animation: spinTech 14s linear infinite;
+}
+
+.spin-reverse-slow {
+  animation: spinTech 18s linear infinite reverse;
+}
+
+/* Stark Glow Classes */
+.glow-cyan {
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.2), inset 0 0 10px rgba(6, 182, 212, 0.05);
+}
+
+.glow-cyan-strong {
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.4), inset 0 0 12px rgba(6, 182, 212, 0.1);
+}
+
+.glow-red {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.25), inset 0 0 10px rgba(239, 68, 68, 0.05);
+}
+
+.glow-gold {
+  box-shadow: 0 0 20px rgba(234, 179, 8, 0.25), inset 0 0 10px rgba(234, 179, 8, 0.05);
+}
+
+/* Custom Scrollbar for Stark Terminal */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #020617;
+}
+::-webkit-scrollbar-thumb {
+  background: #0891b2;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #06b6d4;
+}
+
+/* Print CSS */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    background-image: none !important;
+  }
+  
+  .scanline-overlay::before {
+    display: none !important;
+  }
+
+  .no-print,
+  #headerArea,
+  #portalApp,
+  #adminSection,
+  #controlPanelModal,
+  #customNotification,
+  nav,
+  button {
+    display: none !important;
+  }
+
+  #printSection {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-page-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+    padding: 10px !important;
+  }
+
+  .print-badge-card {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    width: 8.6cm !important;
+    min-height: 5.4cm !important;
+    border: 1.5px solid #0f172a !important;
+    border-radius: 8px !important;
+    padding: 10px !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    margin: 4px auto !important;
+    box-shadow: none !important;
+  }
+
+  .print-badge-card * {
+    color: #000000 !important;
+  }
+}

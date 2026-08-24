@@ -1,0 +1,6 @@
+{
+  "name": "Portal Semakan ID DELIMa SK Merbau Pulas",
+  "description": "Portal carian ID DELIMa, kata laluan dan nombor kad pengenalan murid dengan tema Stark Tech, modul cetakan kad DELIMa dan pengurusan rekod.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
