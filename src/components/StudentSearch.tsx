@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
-import { Search, X, AlertTriangle, ShieldCheck, ShieldAlert, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Search, X, AlertTriangle, ShieldCheck, ShieldAlert, CheckCircle2, Lock, RefreshCw, Volume2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Student } from '../types';
 import { StudentCard } from './StudentCard';
 import { cleanKP, cleanName } from '../utils/dataService';
-import { playStarkClick } from '../utils/audio';
+import { playStarkClick, speakRobotVoice } from '../utils/audio';
 import { SKMPLogo } from './SKMPLogo';
 
 interface StudentSearchProps {
@@ -23,6 +23,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
   onRefreshData,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const lastAnnouncedStateRef = useRef<string>('');
 
   // Strict search evaluation: Full Name OR Full KP match ONLY
   const searchResults = useMemo(() => {
@@ -71,14 +72,62 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
     });
   }, [searchTerm, searchResults, students]);
 
-  const handleClear = () => {
-    playStarkClick();
-    setSearchTerm('');
-  };
-
   const trimmedQuery = searchTerm.trim();
   const isInitialState = !trimmedQuery;
   const isNoResults = !isInitialState && searchResults.length === 0;
+
+  // Trigger Robot AI Voice Announcement
+  useEffect(() => {
+    if (!trimmedQuery) {
+      lastAnnouncedStateRef.current = '';
+      return;
+    }
+
+    // Case 1: Search SUCCESS (Match found)
+    if (searchResults.length > 0) {
+      const successKey = `found-${searchResults.map((s) => s.kp).join('-')}`;
+      if (lastAnnouncedStateRef.current !== successKey) {
+        lastAnnouncedStateRef.current = successKey;
+        speakRobotVoice('TAHNIAH MAKLUMAT ANDA TELAH BERJAYA DITEMUI', true);
+      }
+      return;
+    }
+
+    // Case 2: Search NOT FOUND (After user entered complete query or finished typing)
+    const normKP = cleanKP(trimmedQuery);
+    const normName = cleanName(trimmedQuery);
+
+    // If 12 digit IC or query has reasonable length, trigger "Maaf maklumat anda tidak ditemui" after debounce
+    if (normKP.length === 12 || normName.length >= 6) {
+      const timeoutId = setTimeout(() => {
+        const failKey = `notfound-${trimmedQuery.toUpperCase()}`;
+        if (lastAnnouncedStateRef.current !== failKey) {
+          lastAnnouncedStateRef.current = failKey;
+          speakRobotVoice('MAAF MAKLUMAT ANDA TIDAK DITEMUI', false);
+        }
+      }, 600);
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [trimmedQuery, searchResults]);
+
+  const handleManualSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trimmedQuery) return;
+
+    if (searchResults.length > 0) {
+      speakRobotVoice('TAHNIAH MAKLUMAT ANDA TELAH BERJAYA DITEMUI', true);
+    } else {
+      speakRobotVoice('MAAF MAKLUMAT ANDA TIDAK DITEMUI', false);
+    }
+  };
+
+  const handleClear = () => {
+    playStarkClick();
+    lastAnnouncedStateRef.current = '';
+    setSearchTerm('');
+  };
+
 
   return (
     <div className="space-y-6">
@@ -111,7 +160,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
         </AnimatePresence>
 
         {/* Input Bar */}
-        <div className="relative w-full">
+        <form onSubmit={handleManualSearchSubmit} className="relative w-full">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400">
             <Search className="w-5 h-5" />
           </div>
@@ -125,14 +174,14 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
           {searchTerm && (
             <button
               type="button"
-              onClick={() => setSearchTerm('')}
+              onClick={handleClear}
               className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-cyan-300 transition-colors"
               title="Kosongkan carian"
             >
               <X className="w-5 h-5" />
             </button>
           )}
-        </div>
+        </form>
       </div>
 
       {/* Results View Container */}
@@ -200,11 +249,20 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
               <p>• Pastikan ejaan nama penuh adalah tepat mengikut surat beranak (termasuk BIN / BINTI).</p>
               <p>• Jika guna No. Kad Pengenalan, pastikan 12 digit nombor ditaip dengan betul tanpa sengkang.</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => speakRobotVoice('MAAF MAKLUMAT ANDA TIDAK DITEMUI', false)}
+                className="px-3.5 py-2 bg-red-950/50 hover:bg-red-900/50 border border-red-500/40 text-red-300 font-tech text-xs uppercase font-bold rounded-xl transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                title="Dengar semula suara robot AI"
+              >
+                <Volume2 className="w-4 h-4 text-red-400" />
+                <span>Suara AI</span>
+              </button>
               <button
                 type="button"
                 onClick={handleClear}
-                className="px-4 py-2 bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 font-tech text-xs uppercase font-bold rounded-xl transition-all"
+                className="px-4 py-2 bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 font-tech text-xs uppercase font-bold rounded-xl transition-all cursor-pointer"
               >
                 Tetapkan Semula Carian
               </button>
@@ -215,10 +273,19 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
         {/* Successful Exact Results Grid */}
         {searchResults.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between px-2 text-xs font-tech text-cyan-300">
-              <span className="flex items-center gap-1.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2 text-xs font-tech text-cyan-300">
+              <span className="flex items-center gap-1.5 flex-wrap">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 <span>Maklumat Murid Berjaya Ditemui:</span>
+                <button
+                  type="button"
+                  onClick={() => speakRobotVoice('TAHNIAH MAKLUMAT ANDA TELAH BERJAYA DITEMUI', true)}
+                  className="ml-2 px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-500/40 text-emerald-300 text-[11px] inline-flex items-center gap-1 cursor-pointer transition-all"
+                  title="Dengar semula ucapan robot AI"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Dengar Suara AI</span>
+                </button>
               </span>
               <span className="text-slate-400">
                 Tekan butang <strong className="text-cyan-300">&quot;Salin&quot;</strong> atau <strong className="text-cyan-300">&quot;Cetak Kad&quot;</strong>

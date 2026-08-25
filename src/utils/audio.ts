@@ -177,3 +177,61 @@ export function playErrorSound(): void {
     console.debug(e);
   }
 }
+
+// AI Robot Voice Announcement using Web Speech API
+export function speakRobotVoice(text: string, isSuccess = true): void {
+  if (getAudioMuted()) return;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+  try {
+    window.speechSynthesis.cancel(); // cancel any active/pending speech
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.02; // AI robot cadence
+    utterance.pitch = isSuccess ? 1.05 : 0.88; // Robot pitch modulation
+    utterance.volume = 1.0;
+
+    // Prefer Malay or Indonesian voice for accurate pronunciation of Malay phrases
+    const voices = window.speechSynthesis.getVoices();
+    const targetVoice = voices.find(
+      (v) =>
+        v.lang.toLowerCase().startsWith('ms') ||
+        v.lang.toLowerCase().startsWith('id') ||
+        v.name.toLowerCase().includes('malay') ||
+        v.name.toLowerCase().includes('indonesia')
+    );
+
+    if (targetVoice) {
+      utterance.voice = targetVoice;
+      utterance.lang = targetVoice.lang;
+    } else {
+      utterance.lang = 'ms-MY';
+    }
+
+    // Play chimes
+    if (isSuccess) {
+      playSuccessSound();
+    } else {
+      playErrorSound();
+    }
+
+    // Small delay to allow sound chime to start cleanly
+    setTimeout(() => {
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        console.debug('Speech speak error:', err);
+      }
+    }, 150);
+  } catch (err) {
+    console.debug('Speech synthesis error:', err);
+  }
+}
+
+// Initialize speech synthesis voices early
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
+
