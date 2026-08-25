@@ -22,12 +22,12 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
   errorMessage,
   onRefreshData,
 }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const lastAnnouncedStateRef = useRef<string>('');
+  const [inputValue, setInputValue] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
 
-  // Strict search evaluation: Full Name OR Full KP match ONLY
+  // Strict search evaluation: Full Name OR Full KP match ONLY based on submitted query
   const searchResults = useMemo(() => {
-    const trimmed = searchTerm.trim();
+    const trimmed = submittedQuery.trim();
     if (!trimmed) {
       return [];
     }
@@ -51,11 +51,11 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
 
       return isExactNameMatch || isExactKPMatch;
     });
-  }, [searchTerm, students]);
+  }, [submittedQuery, students]);
 
   // Detect if user typed a partial query that matches start or portion of some names
   const isPartialMatchHint = useMemo(() => {
-    const trimmed = searchTerm.trim();
+    const trimmed = submittedQuery.trim();
     if (!trimmed || searchResults.length > 0) return false;
 
     const normSearchName = cleanName(trimmed);
@@ -70,52 +70,31 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
       const hasPartialKP = muridKP.includes(normSearchKP) && muridKP !== normSearchKP;
       return hasPartialName || hasPartialKP;
     });
-  }, [searchTerm, searchResults, students]);
+  }, [submittedQuery, searchResults, students]);
 
-  const trimmedQuery = searchTerm.trim();
-  const isInitialState = !trimmedQuery;
-  const isNoResults = !isInitialState && searchResults.length === 0;
+  const hasSearched = Boolean(submittedQuery.trim());
+  const isInitialState = !hasSearched;
+  const isNoResults = hasSearched && searchResults.length === 0;
 
-  // Trigger Robot AI Voice Announcement
-  useEffect(() => {
-    if (!trimmedQuery) {
-      lastAnnouncedStateRef.current = '';
-      return;
-    }
+  const handleSearchSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const query = inputValue.trim();
+    if (!query) return;
 
-    // Case 1: Search SUCCESS (Match found)
-    if (searchResults.length > 0) {
-      const successKey = `found-${searchResults.map((s) => s.kp).join('-')}`;
-      if (lastAnnouncedStateRef.current !== successKey) {
-        lastAnnouncedStateRef.current = successKey;
-        speakRobotVoice('TAHNIAH MAKLUMAT ANDA TELAH BERJAYA DITEMUI', true);
-      }
-      return;
-    }
+    playStarkClick();
+    setSubmittedQuery(query);
 
-    // Case 2: Search NOT FOUND (After user entered complete query or finished typing)
-    const normKP = cleanKP(trimmedQuery);
-    const normName = cleanName(trimmedQuery);
+    // Perform immediate match test for Voice feedback
+    const normSearchKP = cleanKP(query);
+    const normSearchName = cleanName(query);
 
-    // If 12 digit IC or query has reasonable length, trigger "Maaf maklumat anda tidak ditemui" after debounce
-    if (normKP.length === 12 || normName.length >= 6) {
-      const timeoutId = setTimeout(() => {
-        const failKey = `notfound-${trimmedQuery.toUpperCase()}`;
-        if (lastAnnouncedStateRef.current !== failKey) {
-          lastAnnouncedStateRef.current = failKey;
-          speakRobotVoice('MAAF MAKLUMAT ANDA TIDAK DITEMUI', false);
-        }
-      }, 600);
+    const matches = students.filter((murid) => {
+      const muridKP = cleanKP(murid.kp);
+      const muridNama = cleanName(murid.nama);
+      return muridNama === normSearchName || muridKP === normSearchKP;
+    });
 
-      return () => clearTimeout(timeoutId);
-    }
-  }, [trimmedQuery, searchResults]);
-
-  const handleManualSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!trimmedQuery) return;
-
-    if (searchResults.length > 0) {
+    if (matches.length > 0) {
       speakRobotVoice('TAHNIAH MAKLUMAT ANDA TELAH BERJAYA DITEMUI', true);
     } else {
       speakRobotVoice('MAAF MAKLUMAT ANDA TIDAK DITEMUI', false);
@@ -124,18 +103,20 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
 
   const handleClear = () => {
     playStarkClick();
-    lastAnnouncedStateRef.current = '';
-    setSearchTerm('');
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setInputValue('');
+    setSubmittedQuery('');
   };
-
 
   return (
     <div className="space-y-6">
       {/* Main Search Bar & Privacy Instructions */}
       <div className="bg-slate-950/90 border-2 border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-2xl glow-cyan space-y-4">
-        {/* Privacy Notice Banner - Auto collapses/slides up when user types */}
+        {/* Privacy Notice Banner - Auto collapses/slides up when user types or searches */}
         <AnimatePresence>
-          {!trimmedQuery && (
+          {!inputValue.trim() && !hasSearched && (
             <motion.div
               initial={{ opacity: 1, height: 'auto', scaleY: 1 }}
               animate={{ opacity: 1, height: 'auto', scaleY: 1 }}
@@ -159,28 +140,39 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Input Bar */}
-        <form onSubmit={handleManualSearchSubmit} className="relative w-full">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400">
-            <Search className="w-5 h-5" />
+        {/* Input Bar & CARI Button */}
+        <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row items-stretch gap-2.5">
+          <div className="relative flex-1">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400">
+              <Search className="w-5 h-5" />
+            </div>
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Taip Nama Penuh Murid (cth: SHAHRIL BIN AHMAD) atau No. KP..."
+              className="block w-full pl-12 pr-10 py-3.5 sm:py-4 text-base md:text-lg border-2 border-cyan-500/40 rounded-xl bg-slate-900/90 text-cyan-200 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 transition-all font-tech uppercase"
+            />
+            {inputValue && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-cyan-300 transition-colors"
+                title="Kosongkan carian"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Taip Nama Penuh Murid (cth: SHAHRIL BIN AHMAD) atau No. KP..."
-            className="block w-full pl-12 pr-12 py-3.5 sm:py-4 text-base md:text-lg border-2 border-cyan-500/40 rounded-xl bg-slate-900/90 text-cyan-200 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 transition-all font-tech uppercase"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-cyan-300 transition-colors"
-              title="Kosongkan carian"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
+
+          <button
+            type="submit"
+            disabled={!inputValue.trim()}
+            className="px-6 py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-tech font-extrabold text-base tracking-wider uppercase shadow-lg shadow-cyan-500/20 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <Search className="w-5 h-5 text-slate-950 stroke-[2.5]" />
+            <span>CARI</span>
+          </button>
         </form>
       </div>
 
@@ -220,7 +212,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
               PERHATIAN: NAMA PENUH DIPERLUKAN
             </h3>
             <p className="text-slate-300 text-xs sm:text-sm font-tech max-w-lg mx-auto leading-relaxed">
-              Anda menaip &quot;<strong className="text-white">{searchTerm}</strong>&quot;. Sistem mengesan nama ini masih belum lengkap.
+              Anda menaip &quot;<strong className="text-white">{submittedQuery}</strong>&quot;. Sistem mengesan nama ini masih belum lengkap.
             </p>
             <div className="p-3 bg-amber-950/30 border border-amber-500/30 rounded-xl text-amber-200 text-xs font-tech max-w-md mx-auto">
               <p>
@@ -243,7 +235,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
               TIADA REKOD DIJUMPAI
             </h3>
             <p className="text-slate-300 text-xs sm:text-sm font-tech max-w-md mx-auto leading-relaxed">
-              Tiada rekod murid yang sepadan tepat dengan &quot;<span className="text-red-300 font-bold">{searchTerm}</span>&quot; dalam pangkalan data SK Merbau Pulas.
+              Tiada rekod murid yang sepadan tepat dengan &quot;<span className="text-red-300 font-bold">{submittedQuery}</span>&quot; dalam pangkalan data SK Merbau Pulas.
             </p>
             <div className="text-[11.5px] text-slate-400 font-tech space-y-1 max-w-md mx-auto bg-slate-900/60 p-3 rounded-xl border border-slate-800">
               <p>• Pastikan ejaan nama penuh adalah tepat mengikut surat beranak (termasuk BIN / BINTI).</p>
