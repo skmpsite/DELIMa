@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = () => {
             </div>
           </div>
 
-          {/* Title & Subtitle */}
+          {/* Title */}
           <div>
             <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-400 text-[10px] font-tech font-bold uppercase tracking-widest inline-flex items-center gap-1">
@@ -58,13 +58,9 @@ export const Header: React.FC<HeaderProps> = () => {
               </span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-wider text-red-500 uppercase filter drop-shadow-[0_0_10px_rgba(239,68,68,0.4)] mt-1 font-tech">
-              SK MERBAU PULAS <span className="text-cyan-400 font-bold">DELIMa PORTAL</span>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-wider text-cyan-400 uppercase filter drop-shadow-[0_0_10px_rgba(6,182,212,0.4)] mt-1 font-tech">
+              DELIMa <span className="text-red-500 font-bold">SK MERBAU PULAS</span>
             </h1>
-
-            <p className="text-slate-400 text-xs font-tech max-w-lg mt-0.5">
-              Terminal Akses Carian ID DELIMa, Kata Laluan & Kad Pengenalan Murid
-            </p>
           </div>
         </div>
 

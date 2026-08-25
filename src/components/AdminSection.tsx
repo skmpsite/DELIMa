@@ -328,7 +328,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
           }`}
         >
           <Printer className="w-4 h-4" />
-          <span>CETAK KAD DELIMA</span>
+          <span>CETAK KAD DELIMa</span>
         </button>
 
         {activeRole === 'Admin' && (
@@ -349,7 +349,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
         )}
       </div>
 
-      {/* TAB 1: CETAK KAD DELIMA */}
+      {/* TAB 1: CETAK KAD DELIMa */}
       {activeTab === 'print' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left / Middle: Filter and Selection List */}
@@ -610,7 +610,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1 uppercase">ID DELIMA (EMEL)</label>
+                <label className="block text-slate-400 mb-1 uppercase">ID DELIMa (EMEL)</label>
                 <input
                   type="email"
                   value={formEmail}
@@ -621,7 +621,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1 uppercase">KATA LALUAN DELIMA</label>
+                <label className="block text-slate-400 mb-1 uppercase">KATA LALUAN DELIMa</label>
                 <input
                   type="text"
                   value={formPassword}

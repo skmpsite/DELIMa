@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, X, AlertTriangle, ShieldCheck, ShieldAlert, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Student } from '../types';
 import { StudentCard } from './StudentCard';
 import { cleanKP, cleanName } from '../utils/dataService';
@@ -81,102 +82,56 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* System Status Banner */}
-      {errorMessage ? (
-        <div className="flex items-center justify-between p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-300 font-tech text-xs glow-gold">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>
-              Perhatian: {errorMessage} Data simulasi sedia ada diaktifkan secara automatik.
-            </span>
-          </div>
-          <button
-            onClick={onRefreshData}
-            className="px-3 py-1 bg-amber-500/20 hover:bg-amber-500/40 rounded-lg text-amber-200 border border-amber-500/40 uppercase font-bold"
-          >
-            Muat Semula
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-2.5 rounded-xl bg-slate-950/80 border border-cyan-500/30 glow-cyan text-xs font-tech text-cyan-300 gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-            <span>
-              PANGKALAN DATA: <strong className="text-white">{students.length} REKOD AKTIF</strong> (KOD SEKOLAH: KBA5012)
-            </span>
-            <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold tracking-wider uppercase inline-flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-              Auto-Sync Aktif
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                playStarkClick();
-                onRefreshData();
-              }}
-              disabled={isLoading}
-              title="Segarkan data daripada Google Sheets sekarang"
-              className="px-2.5 py-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 text-[11px] font-tech flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin text-amber-400' : 'text-cyan-400'}`} />
-              <span>{isLoading ? 'Menyelaraskan...' : 'Kemaskini'}</span>
-            </button>
-            <div className="flex items-center gap-1.5 text-emerald-400 bg-emerald-950/40 px-2 py-1 rounded border border-emerald-500/30">
-              <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
-              <span className="text-[10px] font-bold">Privasi Aktif</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main Search Bar & Privacy Instructions */}
       <div className="bg-slate-950/90 border-2 border-cyan-500/40 rounded-2xl p-4 sm:p-6 shadow-2xl glow-cyan space-y-4">
-        {/* Privacy Notice Banner */}
-        <div className="bg-cyan-950/40 border border-cyan-500/30 rounded-xl p-3 text-xs font-tech text-cyan-200 flex items-start gap-2.5">
-          <ShieldCheck className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <div className="font-bold text-cyan-300 uppercase tracking-wide">
-              SYARAT CARIAN PRIVASI KPM (SK MERBAU PULAS):
-            </div>
-            <p className="text-slate-300 text-[11.5px] leading-relaxed">
-              Sila masukkan <strong>NAMA PENUH</strong> mengikut surat beranak (atau <strong>No. Kad Pengenalan / MyKid</strong> lengkap).
-              <span className="text-amber-300 font-semibold"> Jika kurang satu huruf sekalipun, hasil carian tidak akan dipaparkan</span> bagi melindungi kerahsiaan maklumat murid lain.
-            </p>
-          </div>
-        </div>
+        {/* Privacy Notice Banner - Auto collapses/slides up when user types */}
+        <AnimatePresence>
+          {!trimmedQuery && (
+            <motion.div
+              initial={{ opacity: 1, height: 'auto', scaleY: 1 }}
+              animate={{ opacity: 1, height: 'auto', scaleY: 1 }}
+              exit={{ opacity: 0, height: 0, scaleY: 0, margin: 0, padding: 0 }}
+              transition={{ duration: 0.25, ease: 'easeInOut' }}
+              className="overflow-hidden"
+            >
+              <div className="bg-cyan-950/40 border border-cyan-500/30 rounded-xl p-3 text-xs font-tech text-cyan-200 flex items-start gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-cyan-300 uppercase tracking-wide">
+                    SYARAT CARIAN PRIVASI KPM (SK MERBAU PULAS):
+                  </div>
+                  <p className="text-slate-300 text-[11.5px] leading-relaxed">
+                    Sila masukkan <strong>NAMA PENUH</strong> mengikut surat beranak (atau <strong>No. Kad Pengenalan / MyKid</strong> lengkap).
+                    <span className="text-amber-300 font-semibold"> Jika kurang satu huruf sekalipun, hasil carian tidak akan dipaparkan</span> bagi melindungi kerahsiaan maklumat murid lain.
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Input Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-          <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400">
-              <Search className="w-5 h-5" />
-            </div>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Taip Nama Penuh Murid (cth: SHAHRIL BIN AHMAD) atau No. KP..."
-              className="block w-full pl-12 pr-12 py-3.5 sm:py-4 text-base md:text-lg border-2 border-cyan-500/40 rounded-xl bg-slate-900/90 text-cyan-200 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 transition-all font-tech uppercase"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-cyan-300 transition-colors"
-                title="Kosongkan carian"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
+        <div className="relative w-full">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400">
+            <Search className="w-5 h-5" />
           </div>
-
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-            <div className="px-3 py-2.5 bg-slate-900 border border-cyan-500/30 rounded-xl font-tech text-xs text-cyan-300 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-bold">Padanan Nama Penuh Sahaja</span>
-            </div>
-          </div>
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Taip Nama Penuh Murid (cth: SHAHRIL BIN AHMAD) atau No. KP..."
+            className="block w-full pl-12 pr-12 py-3.5 sm:py-4 text-base md:text-lg border-2 border-cyan-500/40 rounded-xl bg-slate-900/90 text-cyan-200 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 transition-all font-tech uppercase"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-cyan-300 transition-colors"
+              title="Kosongkan carian"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -202,51 +157,6 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-cyan-300 text-xs font-tech">
               <Lock className="w-3.5 h-3.5 text-cyan-400" />
               <span>Privasi Terjamin: Hasil carian hanya muncul jika nama penuh ditaip dengan lengkap.</span>
-            </div>
-
-            {/* Quick Demo Search Chips for Testing */}
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-xs font-tech text-slate-500">Contoh carian murid SKMP:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  playStarkClick();
-                  setSearchTerm('MUHAMMAD KHALISH IMAN BIN MOHAMAD SHAFIZY');
-                }}
-                className="px-2.5 py-1 bg-slate-900 hover:bg-cyan-950/80 border border-cyan-500/30 hover:border-cyan-400 rounded-lg text-xs font-tech text-cyan-300 transition-all uppercase"
-              >
-                MUHAMMAD KHALISH IMAN...
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playStarkClick();
-                  setSearchTerm("HANAN NUSAIBAH BINTI MUHAMAD SYUA'IB");
-                }}
-                className="px-2.5 py-1 bg-slate-900 hover:bg-cyan-950/80 border border-cyan-500/30 hover:border-cyan-400 rounded-lg text-xs font-tech text-cyan-300 transition-all uppercase"
-              >
-                HANAN NUSAIBAH...
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playStarkClick();
-                  setSearchTerm('HUMAIRA');
-                }}
-                className="px-2.5 py-1 bg-slate-900 hover:bg-cyan-950/80 border border-cyan-500/30 hover:border-cyan-400 rounded-lg text-xs font-tech text-cyan-300 transition-all uppercase"
-              >
-                HUMAIRA
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playStarkClick();
-                  setSearchTerm('190825020533');
-                }}
-                className="px-2.5 py-1 bg-slate-900 hover:bg-cyan-950/80 border border-cyan-500/30 hover:border-cyan-400 rounded-lg text-xs font-tech text-cyan-300 transition-all"
-              >
-                KP: 190825020533
-              </button>
             </div>
           </div>
         )}
@@ -324,6 +234,57 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
                   isHighlighted={true}
                 />
               ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Kotak Ruangan Pangkalan Data diletakkan di bawah sekali */}
+      <div id="pangkalanDataSection">
+        {errorMessage ? (
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-300 font-tech text-xs glow-gold">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Perhatian: {errorMessage} Data simulasi sedia ada diaktifkan secara automatik.
+              </span>
+            </div>
+            <button
+              onClick={onRefreshData}
+              className="px-3 py-1 bg-amber-500/20 hover:bg-amber-500/40 rounded-lg text-amber-200 border border-amber-500/40 uppercase font-bold cursor-pointer"
+            >
+              Muat Semula
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-2.5 rounded-xl bg-slate-950/80 border border-cyan-500/30 glow-cyan text-xs font-tech text-cyan-300 gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              <span>
+                PANGKALAN DATA: <strong className="text-white">{students.length} REKOD AKTIF</strong> (KOD SEKOLAH: KBA5012)
+              </span>
+              <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold tracking-wider uppercase inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                Auto-Sync Aktif
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  playStarkClick();
+                  onRefreshData();
+                }}
+                disabled={isLoading}
+                title="Segarkan data daripada Google Sheets sekarang"
+                className="px-2.5 py-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 text-[11px] font-tech flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin text-amber-400' : 'text-cyan-400'}`} />
+                <span>{isLoading ? 'Menyelaraskan...' : 'Kemaskini'}</span>
+              </button>
+              <div className="flex items-center gap-1.5 text-emerald-400 bg-emerald-950/40 px-2 py-1 rounded border border-emerald-500/30">
+                <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
+                <span className="text-[10px] font-bold">Privasi Aktif</span>
+              </div>
             </div>
           </div>
         )}

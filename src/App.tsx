@@ -187,7 +187,7 @@ export default function App() {
       <footer className="border-t border-slate-900/80 bg-slate-950/80 py-5 text-center text-xs font-tech text-slate-500">
         <div className="max-w-4xl mx-auto px-4 space-y-1">
           <p>
-            PORTAL SEMAKAN ID DELIMA • SK MERBAU PULAS (KBA5012) • STARK TECH HUD EDITION
+            PORTAL SEMAKAN ID DELIMa • SK MERBAU PULAS (KBA5012) • STARK TECH HUD EDITION
           </p>
           <p className="text-[10px] text-slate-600">
             Kementerian Pendidikan Malaysia • Memudahkan Guru & Murid Mengakses Pembelajaran Digital
