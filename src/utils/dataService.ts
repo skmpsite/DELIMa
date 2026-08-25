@@ -199,8 +199,9 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
       ? (sheetId.match(/\/d\/([a-zA-Z0-9-_]+)/)?.[1] || sheetId)
       : sheetId;
 
-    const url = `https://docs.google.com/spreadsheets/d/${cleanId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&headers=1`;
-    const response = await fetch(url);
+    const cacheBuster = Date.now();
+    const url = `https://docs.google.com/spreadsheets/d/${cleanId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&headers=1&_cb=${cacheBuster}`;
+    const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`Status ${response.status}: Tidak dapat mencapai Google Sheet.`);
     }
@@ -249,14 +250,24 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
     }
 
     const findColIndex = (keywords: string[]) => {
-      return rawCols.findIndex(c => keywords.some(k => c.toLowerCase().includes(k.toLowerCase())));
+      // First pass: exact matches
+      for (const k of keywords) {
+        const exactIdx = rawCols.findIndex(c => c.toLowerCase() === k.toLowerCase());
+        if (exactIdx !== -1) return exactIdx;
+      }
+      // Second pass: includes
+      for (const k of keywords) {
+        const incIdx = rawCols.findIndex(c => c.toLowerCase().includes(k.toLowerCase()));
+        if (incIdx !== -1) return incIdx;
+      }
+      return -1;
     };
 
-    const idxEmel = findColIndex(['email', 'emel', 'id delima', 'id delima (emel)', 'delima']);
-    const idxKP = findColIndex(['no. pengenalan', 'no. kp', 'kp', 'kad pengenalan', 'sijil lahir', 'ic', 'no pengenalan']);
-    const idxNama = findColIndex(['nama', 'name', 'nama murid', 'nama penuh']);
-    const idxTahun = findColIndex(['tahun', 'tingk', 'tahun/tingk', 'tahun/tingkatan', 'grade', 'level', 'aliran']);
-    const idxKelas = findColIndex(['kelas', 'class', 'tingkatan']);
+    const idxEmel = findColIndex(['id delima (emel)', 'id delima', 'email', 'emel', 'delima']);
+    const idxKP = findColIndex(['no. kad pengenalan', 'no. pengenalan', 'no. kp', 'kad pengenalan', 'sijil lahir', 'ic', 'kp']);
+    const idxNama = findColIndex(['nama murid', 'nama penuh', 'nama', 'name']);
+    const idxTahun = findColIndex(['tahun/tingkatan', 'tahun/tingk', 'tahun', 'tingkatan', 'tingk', 'grade', 'level', 'aliran']);
+    const idxKelas = findColIndex(['kelas', 'class']);
     const idxPassword = findColIndex(['password', 'kata laluan', 'katalaluan', 'pass']);
     const idxGambar = findColIndex(['gambar', 'image', 'photo', 'foto']);
 
@@ -314,13 +325,19 @@ export function mergeAllStudentData(sheetStudents: Student[], localStudents: Stu
   // If no sheet students, use default demo data as base
   const baseStudents = sheetStudents.length > 0 ? sheetStudents : DEFAULT_DEMO_STUDENTS;
 
-  baseStudents.forEach(item => {
-    const key = cleanKP(item.kp) || cleanName(item.nama);
+  baseStudents.forEach((item, index) => {
+    const kpClean = cleanKP(item.kp);
+    const hasValidKP = kpClean && !kpClean.toLowerCase().includes('tiada');
+    const nameClean = cleanName(item.nama);
+    const key = hasValidKP ? kpClean : (nameClean ? `name_${nameClean}` : `sheet_${index}`);
     map.set(key, item);
   });
 
-  localStudents.forEach(item => {
-    const key = cleanKP(item.kp) || cleanName(item.nama);
+  localStudents.forEach((item, index) => {
+    const kpClean = cleanKP(item.kp);
+    const hasValidKP = kpClean && !kpClean.toLowerCase().includes('tiada');
+    const nameClean = cleanName(item.nama);
+    const key = hasValidKP ? kpClean : (nameClean ? `name_${nameClean}` : `local_${index}`);
     map.set(key, { ...item, source: 'local' });
   });
 
