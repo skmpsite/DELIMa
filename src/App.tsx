@@ -43,9 +43,11 @@ export default function App() {
   }, []);
 
   // Initial fetch from Google Sheets and LocalStorage
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+      setErrorMessage(null);
+    }
 
     const locals = getLocalStudents();
     setLocalStudents(locals);
@@ -55,16 +57,36 @@ export default function App() {
 
     if (error) {
       console.warn('Google Sheet fetch error:', error);
-      setErrorMessage(error);
+      if (!silent) setErrorMessage(error);
+    } else {
+      setErrorMessage(null);
     }
 
     setSheetStudents(sheetData);
     syncStudents(sheetData, locals);
-    setIsLoading(false);
+    if (!silent) {
+      setIsLoading(false);
+    }
   }, [syncStudents]);
 
   useEffect(() => {
     loadData();
+
+    // Auto-refresh when user switches back to the tab/window
+    const handleFocus = () => {
+      loadData(true);
+    };
+    window.addEventListener('focus', handleFocus);
+
+    // Auto-polling interval: check Google Sheets every 30 seconds
+    const interval = setInterval(() => {
+      loadData(true);
+    }, 30000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
   }, [loadData]);
 
   // Handle saving new or edited student in local storage
