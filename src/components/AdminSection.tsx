@@ -101,26 +101,28 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
     });
   }, [students, classFilter, tahunFilter, printSearch]);
 
+  const getStudentKey = (s: Student) => s.id || `${s.kp}-${s.emel}-${s.nama}`;
+
   // Active student for Live Preview
   const activeStudent = useMemo(() => {
     if (activePreviewKP) {
-      const found = students.find((s) => s.kp === activePreviewKP);
+      const found = students.find((s) => getStudentKey(s) === activePreviewKP);
       if (found) return found;
     }
     return filteredPrintStudents.length > 0 ? filteredPrintStudents[0] : null;
   }, [students, activePreviewKP, filteredPrintStudents]);
 
   // Toggle single student check for print
-  const handleToggleSelect = (kp: string) => {
+  const handleToggleSelect = (studentKey: string) => {
     playStarkClick();
     const next = new Set(selectedKPs);
-    if (next.has(kp)) {
-      next.delete(kp);
+    if (next.has(studentKey)) {
+      next.delete(studentKey);
     } else {
-      next.add(kp);
+      next.add(studentKey);
     }
     setSelectedKPs(next);
-    setActivePreviewKP(kp);
+    setActivePreviewKP(studentKey);
   };
 
   // Select all / Deselect all
@@ -128,10 +130,11 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
     playStarkClick();
     const next = new Set(selectedKPs);
     filteredPrintStudents.forEach((m) => {
+      const key = getStudentKey(m);
       if (select) {
-        next.add(m.kp);
+        next.add(key);
       } else {
-        next.delete(m.kp);
+        next.delete(key);
       }
     });
     setSelectedKPs(next);
@@ -140,7 +143,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
   // Print Batch
   const handleBatchPrint = () => {
     playRepulsorCharge();
-    const toPrint = students.filter((m) => selectedKPs.has(m.kp));
+    const toPrint = students.filter((m) => selectedKPs.has(getStudentKey(m)));
     if (toPrint.length === 0) {
       onTriggerNotification({
         title: 'TIADA PILIHAN KAD',
@@ -162,7 +165,7 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
   const handleExportCSV = () => {
     playStarkClick();
     const toExport = selectedKPs.size > 0 
-      ? students.filter((m) => selectedKPs.has(m.kp))
+      ? students.filter((m) => selectedKPs.has(getStudentKey(m)))
       : students;
 
     const headers = ['NAMA', 'NO_KP', 'KELAS', 'TAHUN', 'ID_DELIMA', 'KATA_LALUAN'];
@@ -466,13 +469,14 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
                   </div>
                 ) : (
                   filteredPrintStudents.map((murid) => {
-                    const isChecked = selectedKPs.has(murid.kp);
-                    const isPreviewActive = activeStudent?.kp === murid.kp;
+                    const studentKey = getStudentKey(murid);
+                    const isChecked = selectedKPs.has(studentKey);
+                    const isPreviewActive = activeStudent ? getStudentKey(activeStudent) === studentKey : false;
 
                     return (
                       <div
-                        key={murid.kp}
-                        onClick={() => handleToggleSelect(murid.kp)}
+                        key={studentKey}
+                        onClick={() => handleToggleSelect(studentKey)}
                         className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${
                           isPreviewActive
                             ? 'border-cyan-400 glow-cyan bg-slate-900 shadow-[0_0_12px_rgba(6,182,212,0.2)]'
@@ -689,10 +693,11 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
                   ) : (
                     filteredManageStudents.map((murid) => {
                       const isLocal = murid.source === 'local';
+                      const studentKey = getStudentKey(murid);
 
                       return (
                         <tr
-                          key={murid.kp}
+                          key={studentKey}
                           className="border-b border-slate-900 hover:bg-slate-900/50 transition-colors"
                         >
                           <td className="py-2.5 px-3 font-bold text-slate-200 uppercase max-w-[160px] truncate" title={murid.nama}>

@@ -8,7 +8,10 @@ import { NotificationModal } from './components/NotificationModal';
 import { PrintSection } from './components/PrintSection';
 import { Student, UserRole, NotificationState } from './types';
 import {
+  DEFAULT_SHEET_NAME,
   fetchGoogleSheetData,
+  getCachedSheet4Students,
+  saveCachedSheet4Students,
   getLocalStudents,
   saveLocalStudents,
   mergeAllStudentData,
@@ -36,38 +39,67 @@ export default function App() {
     type: 'info',
   });
 
-  // Re-compile student lists
+  // Re-compile student lists (Sheet4 + LocalStorage)
   const syncStudents = useCallback((sheetData: Student[], localData: Student[]) => {
     const merged = mergeAllStudentData(sheetData, localData);
     setAllStudents(merged);
   }, []);
 
-  // Initial fetch from Google Sheets and LocalStorage
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) {
-      setIsLoading(true);
-      setErrorMessage(null);
-    }
+  // Fetch directly from Google Sheets (Sheet4) and merge with LocalStorage
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setIsLoading(true);
+        setErrorMessage(null);
+      }
 
-    const locals = getLocalStudents();
-    setLocalStudents(locals);
+      const locals = getLocalStudents();
+      setLocalStudents(locals);
 
-    const sheetId = getStoredSheetId();
-    const { students: sheetData, error } = await fetchGoogleSheetData(sheetId);
+      // Load cached Sheet4 data immediately on initial load for instant readiness
+      let activeCached: Student[] = [];
+      if (!silent) {
+        const cached = getCachedSheet4Students();
+        if (cached.length > 0) {
+          activeCached = cached;
+          setSheetStudents(cached);
+          syncStudents(cached, locals);
+        }
+      }
 
-    if (error) {
-      console.warn('Google Sheet fetch error:', error);
-      if (!silent) setErrorMessage(error);
-    } else {
-      setErrorMessage(null);
-    }
+      const sheetId = getStoredSheetId();
+      const { students: liveData, error } = await fetchGoogleSheetData(
+        sheetId,
+        DEFAULT_SHEET_NAME
+      );
 
-    setSheetStudents(sheetData);
-    syncStudents(sheetData, locals);
-    if (!silent) {
-      setIsLoading(false);
-    }
-  }, [syncStudents]);
+      if (!error && liveData.length > 0) {
+        saveCachedSheet4Students(liveData);
+        setErrorMessage(null);
+        setSheetStudents(liveData);
+        syncStudents(liveData, locals);
+      } else {
+        console.warn('Google Sheet4 fetch error:', error);
+        if (activeCached.length === 0) {
+          const cached = getCachedSheet4Students();
+          if (cached.length > 0) {
+            setSheetStudents(cached);
+            syncStudents(cached, locals);
+          } else {
+            syncStudents([], locals);
+          }
+        }
+        if (!silent && error) {
+          setErrorMessage(error);
+        }
+      }
+
+      if (!silent) {
+        setIsLoading(false);
+      }
+    },
+    [syncStudents]
+  );
 
   useEffect(() => {
     loadData();
@@ -112,17 +144,20 @@ export default function App() {
     syncStudents(sheetStudents, updated);
   };
 
-  // Handle update Google Sheet ID
+  // Handle update Google Sheet ID (fetches Sheet4 directly)
   const handleUpdateSheet = async (newSheetId: string) => {
     setIsLoading(true);
-    const { students: sheetData, error } = await fetchGoogleSheetData(newSheetId);
+    const { students, error } = await fetchGoogleSheetData(newSheetId, DEFAULT_SHEET_NAME);
     if (error) {
       setErrorMessage(error);
     } else {
       setErrorMessage(null);
+      if (students.length > 0) {
+        saveCachedSheet4Students(students);
+      }
     }
-    setSheetStudents(sheetData);
-    syncStudents(sheetData, localStudents);
+    setSheetStudents(students);
+    syncStudents(students, localStudents);
     setIsLoading(false);
   };
 

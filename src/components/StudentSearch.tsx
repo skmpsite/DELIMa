@@ -3,7 +3,7 @@ import { Search, X, AlertTriangle, ShieldCheck, ShieldAlert, CheckCircle2, Lock,
 import { motion, AnimatePresence } from 'motion/react';
 import { Student } from '../types';
 import { StudentCard } from './StudentCard';
-import { cleanKP, cleanName } from '../utils/dataService';
+import { cleanKP, cleanName, isValidKP } from '../utils/dataService';
 import { playStarkClick, speakRobotVoice } from '../utils/audio';
 import { SKMPLogo } from './SKMPLogo';
 
@@ -43,11 +43,12 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
     return students.filter((murid) => {
       const muridKP = cleanKP(murid.kp);
       const muridNama = cleanName(murid.nama);
+      const hasRealKP = isValidKP(murid.kp);
 
       // STRICT EXACT MATCH ONLY:
       // Must match EXACT full student name or EXACT full IC/KP
       const isExactNameMatch = muridNama === normSearchName;
-      const isExactKPMatch = muridKP === normSearchKP;
+      const isExactKPMatch = hasRealKP && muridKP === normSearchKP;
 
       return isExactNameMatch || isExactKPMatch;
     });
@@ -66,8 +67,9 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
     return students.some((murid) => {
       const muridNama = cleanName(murid.nama);
       const muridKP = cleanKP(murid.kp);
+      const hasRealKP = isValidKP(murid.kp);
       const hasPartialName = muridNama.includes(normSearchName) && muridNama !== normSearchName;
-      const hasPartialKP = muridKP.includes(normSearchKP) && muridKP !== normSearchKP;
+      const hasPartialKP = hasRealKP && muridKP.includes(normSearchKP) && muridKP !== normSearchKP;
       return hasPartialName || hasPartialKP;
     });
   }, [submittedQuery, searchResults, students]);
@@ -91,7 +93,8 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
     const matches = students.filter((murid) => {
       const muridKP = cleanKP(murid.kp);
       const muridNama = cleanName(murid.nama);
-      return muridNama === normSearchName || muridKP === normSearchKP;
+      const hasRealKP = isValidKP(murid.kp);
+      return muridNama === normSearchName || (hasRealKP && muridKP === normSearchKP);
     });
 
     if (matches.length > 0) {
@@ -150,7 +153,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Taip Nama Penuh Murid (cth: SHAHRIL BIN AHMAD) atau No. KP..."
+              placeholder="Taip Nama Penuh Murid (mengikut Surat Beranak) atau No. KP 12 Digit..."
               className="block w-full pl-12 pr-10 py-3.5 sm:py-4 text-base md:text-lg border-2 border-cyan-500/40 rounded-xl bg-slate-900/90 text-cyan-200 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-400 transition-all font-tech uppercase"
             />
             {inputValue && (
@@ -190,7 +193,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
                 SEMAKAN ID DELIMa SK MERBAU PULAS
               </h3>
               <p className="text-slate-400 mt-1.5 text-xs sm:text-sm max-w-lg mx-auto font-tech leading-relaxed">
-                Sila masukkan <strong className="text-cyan-300">Nama Penuh Murid</strong> (contoh: <em>SHAHRIL BIN AHMAD</em>) atau <strong className="text-cyan-300">No. Kad Pengenalan 12 Digit</strong> untuk mengakses ID DELIMa dan Kata Laluan.
+                Sila masukkan <strong className="text-cyan-300">Nama Penuh Murid</strong> (mengikut Surat Beranak / MyKid) atau <strong className="text-cyan-300">No. Kad Pengenalan 12 Digit</strong> untuk mengakses ID DELIMa dan Kata Laluan.
               </p>
             </div>
 
@@ -305,7 +308,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                Perhatian: {errorMessage} Data simulasi sedia ada diaktifkan secara automatik.
+                Perhatian: {errorMessage} Data sandaran Sheet4 sedia ada diaktifkan secara automatik.
               </span>
             </div>
             <button
@@ -320,7 +323,7 @@ export const StudentSearch: React.FC<StudentSearchProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
               <span>
-                PANGKALAN DATA: <strong className="text-white">{students.length} REKOD AKTIF</strong> (KOD SEKOLAH: KBA5012)
+                SUMBER DATA LANGSUNG (SHEET4): <strong className="text-white">{students.length} REKOD AKTIF</strong> (KOD SEKOLAH: KBA5012)
               </span>
               <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold tracking-wider uppercase inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>

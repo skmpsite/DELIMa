@@ -1,150 +1,44 @@
 import { Student } from '../types';
 
 export const DEFAULT_SHEET_ID = '1gPVLWyrWRHtPO9A-e_QAOqP8_aYvU97q4thSyw0KOCw';
+export const DEFAULT_SHEET_NAME = 'Sheet4';
 export const LOCAL_STORAGE_KEY = 'custom_skmp_students';
+export const SHEET4_CACHE_KEY = 'skmp_cached_sheet4_students';
 export const SHEET_CONFIG_KEY = 'skmp_sheet_id';
 
-export const DEFAULT_DEMO_STUDENTS: Student[] = [
-  {
-    nama: 'SHAHRIL BIN AHMAD',
-    kp: '090101140123',
-    kelas: '1 IBNU KHALDUN',
-    tahun: 'TAHUN SATU',
-    emel: 'm-13159707@moe-dl.edu.my',
-    password: 'P@ssword123',
-    source: 'demo'
-  },
-  {
-    nama: 'NUR AMINAH BINTI RAZALI',
-    kp: '090202140456',
-    kelas: '1 IBNU SINA',
-    tahun: 'TAHUN SATU',
-    emel: 'm-13159708@moe-dl.edu.my',
-    password: 'Aminah2024!',
-    source: 'demo'
-  },
-  {
-    nama: 'MUHAMMAD DANISH RAYYAN BIN ZULKIFLI',
-    kp: '090515140889',
-    kelas: '1 IBNU SINA',
-    tahun: 'TAHUN SATU',
-    emel: 'm-13159709@moe-dl.edu.my',
-    password: 'Danish@5012',
-    source: 'demo'
-  },
-  {
-    nama: 'NUR AISYAH HUMAIRA BINTI KHAIRUL',
-    kp: '091120020334',
-    kelas: '2 IBNU KHALDUN',
-    tahun: 'TAHUN DUA',
-    emel: 'm-13159710@moe-dl.edu.my',
-    password: 'Aisyah#2025',
-    source: 'demo'
-  },
-  {
-    nama: 'ADAM HARITH BIN MOHD FAIZAL',
-    kp: '100412080771',
-    kelas: '2 IBNU SINA',
-    tahun: 'TAHUN DUA',
-    emel: 'm-13159711@moe-dl.edu.my',
-    password: 'Harith_Skmp1',
-    source: 'demo'
-  },
-  {
-    nama: 'SITI SARAH BINTI ABDUL RAHMAN',
-    kp: '100708020992',
-    kelas: '3 IBNU SINA',
-    tahun: 'TAHUN TIGA',
-    emel: 'm-13159712@moe-dl.edu.my',
-    password: 'SarahDELIMa9',
-    source: 'demo'
-  },
-  {
-    nama: 'MUHAMMAD AMIRUL HAFIZ BIN AZMAN',
-    kp: '110325140223',
-    kelas: '3 IBNU KHALDUN',
-    tahun: 'TAHUN TIGA',
-    emel: 'm-13159713@moe-dl.edu.my',
-    password: 'Amirul$2024',
-    source: 'demo'
-  },
-  {
-    nama: 'NUR QISTINA BATRISYIA BINTI ROSLAN',
-    kp: '111005080112',
-    kelas: '4 IBNU SINA',
-    tahun: 'TAHUN EMPAT',
-    emel: 'm-13159714@moe-dl.edu.my',
-    password: 'Qistina%889',
-    source: 'demo'
-  },
-  {
-    nama: 'MUHAMMAD ZAFRAN BIN IRWAN',
-    kp: '120119140555',
-    kelas: '4 IBNU KHALDUN',
-    tahun: 'TAHUN EMPAT',
-    emel: 'm-13159715@moe-dl.edu.my',
-    password: 'ZafranSkmp!2',
-    source: 'demo'
-  },
-  {
-    nama: 'NURUL FATIHAH BINTI ZAKARIA',
-    kp: '120822020664',
-    kelas: '5 IBNU SINA',
-    tahun: 'TAHUN LIMA',
-    emel: 'm-13159716@moe-dl.edu.my',
-    password: 'Fatihah*5012',
-    source: 'demo'
-  },
-  {
-    nama: 'AMIR FARHAN BIN SHAMSUL',
-    kp: '130214140777',
-    kelas: '5 IBNU KHALDUN',
-    tahun: 'TAHUN LIMA',
-    emel: 'm-13159717@moe-dl.edu.my',
-    password: 'Farhan_DELIMa',
-    source: 'demo'
-  },
-  {
-    nama: 'NUR DAMIA INSYIRAH BINTI HISHAM',
-    kp: '130918080888',
-    kelas: '6 IBNU SINA',
-    tahun: 'TAHUN ENAM',
-    emel: 'm-13159718@moe-dl.edu.my',
-    password: 'Damia#SKMP24',
-    source: 'demo'
-  },
-  {
-    nama: 'MUHAMMAD IRFAN HAZIQ BIN MAZLAN',
-    kp: '131230140999',
-    kelas: '6 IBNU KHALDUN',
-    tahun: 'TAHUN ENAM',
-    emel: 'm-13159719@moe-dl.edu.my',
-    password: 'Irfan!9922',
-    source: 'demo'
-  },
-  {
-    nama: 'PUTERI NUR JANNAH BINTI MEGAT',
-    kp: '180315020110',
-    kelas: 'PRA BERLIAN',
-    tahun: 'PRASEKOLAH',
-    emel: 'm-13159720@moe-dl.edu.my',
-    password: 'PraBerlian123',
-    source: 'demo'
-  },
-  {
-    nama: 'AHMAD MIKHAIL BIN KHAIRUDDIN',
-    kp: '180628140442',
-    kelas: 'PRA INTAN',
-    tahun: 'PRASEKOLAH',
-    emel: 'm-13159721@moe-dl.edu.my',
-    password: 'PraIntan456!',
-    source: 'demo'
-  }
-];
+export const DEFAULT_DEMO_STUDENTS: Student[] = [];
+
+function isMissingFieldValue(val: string | undefined): boolean {
+  if (!val) return true;
+  const trimmed = val.trim().toLowerCase();
+  return (
+    trimmed === '' ||
+    trimmed === '#n/a' ||
+    trimmed === 'n/a' ||
+    trimmed === 'null' ||
+    trimmed === '-' ||
+    trimmed === 'tidak jumpa' ||
+    trimmed === 'tiada maklumat kp' ||
+    trimmed === 'tiada emel delima' ||
+    trimmed === 'tiada kata laluan' ||
+    trimmed === 'tiada kelas' ||
+    trimmed === 'tiada tahun'
+  );
+}
+
+export function isValidKP(kp: string | undefined): boolean {
+  if (isMissingFieldValue(kp)) return false;
+  const cleaned = cleanKP(kp);
+  return (
+    cleaned.length >= 4 &&
+    !cleaned.toLowerCase().includes('tiada') &&
+    !cleaned.toLowerCase().includes('tidakjumpa')
+  );
+}
 
 export function standardizeTahun(rawTahun: string | undefined): string {
-  if (!rawTahun) return 'TIADA TAHUN';
-  const t = rawTahun.toString().toUpperCase().trim();
+  if (isMissingFieldValue(rawTahun)) return 'TIADA TAHUN';
+  const t = rawTahun!.toString().toUpperCase().trim();
   if (t.includes('PRA') || t.includes('BERLIAN') || t.includes('INTAN') || t === 'P' || t === 'PRASEKOLAH') return 'PRASEKOLAH';
   if (t.includes('SATU') || t.includes('1') || t === 'D1' || t === 'T1' || t === 'THN 1' || t === 'TAHUN 1') return 'TAHUN SATU';
   if (t.includes('DUA') || t.includes('2') || t === 'D2' || t === 'T2' || t === 'THN 2' || t === 'TAHUN 2') return 'TAHUN DUA';
@@ -159,7 +53,8 @@ export function cleanName(str: string | undefined): string {
   if (!str) return '';
   return str
     .replace(/\u00a0/g, ' ')
-    .replace(/[^a-zA-Z0-9\s]/g, '')
+    .replace(/['’`]/g, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .toLowerCase()
     .trim();
@@ -193,13 +88,179 @@ export function saveLocalStudents(students: Student[]): void {
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(students));
 }
 
-export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(), sheetName: string = 'Sheet1'): Promise<{ students: Student[]; error: string | null }> {
+export function getCachedSheet4Students(): Student[] {
   try {
-    const cleanId = sheetId.includes('/') 
-      ? (sheetId.match(/\/d\/([a-zA-Z0-9-_]+)/)?.[1] || sheetId)
-      : sheetId;
+    const raw = localStorage.getItem(SHEET4_CACHE_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
 
-    const cacheBuster = Date.now();
+export function saveCachedSheet4Students(students: Student[]): void {
+  try {
+    localStorage.setItem(SHEET4_CACHE_KEY, JSON.stringify(students));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function parseCSVRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  const normalizedText = csvText.replace(/^\uFEFF/, '');
+
+  for (let i = 0; i < normalizedText.length; i++) {
+    const ch = normalizedText[i];
+    const next = normalizedText[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        currentField += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        currentField += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        currentRow.push(currentField.trim());
+        currentField = '';
+      } else if (ch === '\r' && next === '\n') {
+        currentRow.push(currentField.trim());
+        rows.push(currentRow);
+        currentRow = [];
+        currentField = '';
+        i++;
+      } else if (ch === '\n' || ch === '\r') {
+        currentRow.push(currentField.trim());
+        rows.push(currentRow);
+        currentRow = [];
+        currentField = '';
+      } else {
+        currentField += ch;
+      }
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField.trim());
+    rows.push(currentRow);
+  }
+
+  return rows;
+}
+
+function resolveColumnIndices(rawCols: string[]) {
+  const findColIndex = (keywords: string[]) => {
+    for (const k of keywords) {
+      const exactIdx = rawCols.findIndex((c) => c.toLowerCase() === k.toLowerCase());
+      if (exactIdx !== -1) return exactIdx;
+    }
+    for (const k of keywords) {
+      const incIdx = rawCols.findIndex((c) => c.toLowerCase().includes(k.toLowerCase()));
+      if (incIdx !== -1) return incIdx;
+    }
+    return -1;
+  };
+
+  return {
+    idxEmel: findColIndex(['id delima (emel)', 'id delima', 'email', 'emel', 'delima']),
+    idxKP: findColIndex(['no. kad pengenalan', 'no. pengenalan', 'no. kp', 'kad pengenalan', 'sijil lahir', 'ic', 'kp']),
+    idxNama: findColIndex(['nama murid', 'nama penuh', 'nama', 'name']),
+    idxTahun: findColIndex(['tahun/tingkatan', 'tahun/tingk', 'tahun', 'tingkatan', 'tingk', 'kod kelas', 'grade', 'level', 'aliran']),
+    idxKelas: findColIndex(['kelas', 'class']),
+    idxPassword: findColIndex(['password', 'kata laluan', 'katalaluan', 'pass']),
+    idxGambar: findColIndex(['gambar', 'image', 'photo', 'foto']),
+  };
+}
+
+function sanitizeCell(raw: string | undefined): string {
+  if (!raw) return '';
+  const cleaned = raw.trim();
+  if (isMissingFieldValue(cleaned)) return '';
+  return cleaned;
+}
+
+export function parseCSVStudents(csvText: string, source: 'sheet' | 'local' = 'sheet'): Student[] {
+  const allRows = parseCSVRows(csvText);
+  if (allRows.length === 0) return [];
+
+  let headerRowIdx = 0;
+  let foundHeader = false;
+  for (let i = 0; i < Math.min(15, allRows.length); i++) {
+    const lowerCols = allRows[i].map((c) => c.toLowerCase());
+    if (
+      lowerCols.some(
+        (t) =>
+          t === 'nama' ||
+          t.includes('pengenalan') ||
+          t.includes('emel') ||
+          t === 'no. kp' ||
+          t === 'ic'
+      )
+    ) {
+      headerRowIdx = i;
+      foundHeader = true;
+      break;
+    }
+  }
+
+  const rawCols = foundHeader ? allRows[headerRowIdx] : allRows[0];
+  const dataStartIndex = foundHeader ? headerRowIdx + 1 : 0;
+  const { idxEmel, idxKP, idxNama, idxTahun, idxKelas, idxPassword, idxGambar } =
+    resolveColumnIndices(rawCols);
+
+  const parsedData: Student[] = [];
+  for (let i = dataStartIndex; i < allRows.length; i++) {
+    const row = allRows[i];
+    if (!row || row.length === 0) continue;
+
+    const getVal = (idx: number) => (idx >= 0 && idx < row.length ? sanitizeCell(row[idx]) : '');
+
+    const namaVal = getVal(idxNama);
+    if (!namaVal) continue;
+
+    const kpVal = getVal(idxKP);
+    const emelVal = getVal(idxEmel);
+    const passwordVal = getVal(idxPassword);
+    const gambarVal = getVal(idxGambar);
+    const kelasVal = getVal(idxKelas);
+    const tahunVal = getVal(idxTahun);
+
+    parsedData.push({
+      nama: namaVal.toUpperCase(),
+      kp: kpVal !== '' ? kpVal : 'Tiada Maklumat KP',
+      kelas: kelasVal !== '' ? kelasVal.toUpperCase() : 'TIADA KELAS',
+      tahun: standardizeTahun(tahunVal),
+      emel: emelVal !== '' ? emelVal : 'Tiada Emel DELIMa',
+      password: passwordVal !== '' ? passwordVal : 'Tiada Kata Laluan',
+      gambar: gambarVal !== '' ? gambarVal : null,
+      source,
+    });
+  }
+
+  return parsedData;
+}
+
+export async function fetchGoogleSheetData(
+  sheetId: string = getStoredSheetId(),
+  sheetName: string = DEFAULT_SHEET_NAME
+): Promise<{ students: Student[]; error: string | null }> {
+  const cleanId = sheetId.includes('/')
+    ? sheetId.match(/\/d\/([a-zA-Z0-9-_]+)/)?.[1] || sheetId
+    : sheetId;
+
+  const cacheBuster = Date.now();
+
+  try {
     const url = `https://docs.google.com/spreadsheets/d/${cleanId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&headers=1&_cb=${cacheBuster}`;
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
@@ -215,33 +276,51 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
     const jsonData = JSON.parse(match[1]);
     const rows = jsonData.table?.rows;
     if (!rows || rows.length === 0) {
-      return { students: [], error: 'Tiada baris data dijumpai dalam Sheet1.' };
+      throw new Error(`Tiada baris data dijumpai dalam ${sheetName}.`);
     }
 
     let rawCols: string[] = [];
     let dataStartIndex = 0;
     let foundHeader = false;
 
-    // First, check table.cols labels
     if (jsonData.table?.cols && jsonData.table.cols.length > 0) {
       rawCols = jsonData.table.cols.map((c: { label?: string }) => c?.label?.trim() || '');
-      if (rawCols.some(col => {
-        const cLower = col.toLowerCase();
-        return cLower.includes('nama') || cLower.includes('emel') || cLower.includes('pengenalan') || cLower.includes('kp');
-      })) {
+      if (
+        rawCols.some((col) => {
+          const cLower = col.toLowerCase();
+          return (
+            cLower.includes('nama') ||
+            cLower.includes('emel') ||
+            cLower.includes('pengenalan') ||
+            cLower.includes('kp')
+          );
+        })
+      ) {
         foundHeader = true;
         dataStartIndex = 0;
       }
     }
 
-    // If not found in cols, scan first few rows
     if (!foundHeader) {
       for (let i = 0; i < Math.min(15, rows.length); i++) {
         const rowData = rows[i]?.c;
         if (!rowData) continue;
-        const tempText = rowData.map((cell: { v?: unknown }) => cell && cell.v ? cell.v.toString().trim().toLowerCase() : '');
-        if (tempText.some((t: string) => t === 'nama' || t.includes('pengenalan') || t.includes('emel') || t === 'no. kp' || t === 'ic')) {
-          rawCols = rowData.map((cell: { v?: unknown }) => cell && cell.v ? cell.v.toString().trim() : '');
+        const tempText = rowData.map((cell: { v?: unknown }) =>
+          cell && cell.v ? cell.v.toString().trim().toLowerCase() : ''
+        );
+        if (
+          tempText.some(
+            (t: string) =>
+              t === 'nama' ||
+              t.includes('pengenalan') ||
+              t.includes('emel') ||
+              t === 'no. kp' ||
+              t === 'ic'
+          )
+        ) {
+          rawCols = rowData.map((cell: { v?: unknown }) =>
+            cell && cell.v ? cell.v.toString().trim() : ''
+          );
           dataStartIndex = i + 1;
           foundHeader = true;
           break;
@@ -249,27 +328,8 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
       }
     }
 
-    const findColIndex = (keywords: string[]) => {
-      // First pass: exact matches
-      for (const k of keywords) {
-        const exactIdx = rawCols.findIndex(c => c.toLowerCase() === k.toLowerCase());
-        if (exactIdx !== -1) return exactIdx;
-      }
-      // Second pass: includes
-      for (const k of keywords) {
-        const incIdx = rawCols.findIndex(c => c.toLowerCase().includes(k.toLowerCase()));
-        if (incIdx !== -1) return incIdx;
-      }
-      return -1;
-    };
-
-    const idxEmel = findColIndex(['id delima (emel)', 'id delima', 'email', 'emel', 'delima']);
-    const idxKP = findColIndex(['no. kad pengenalan', 'no. pengenalan', 'no. kp', 'kad pengenalan', 'sijil lahir', 'ic', 'kp']);
-    const idxNama = findColIndex(['nama murid', 'nama penuh', 'nama', 'name']);
-    const idxTahun = findColIndex(['tahun/tingkatan', 'tahun/tingk', 'tahun', 'tingkatan', 'tingk', 'grade', 'level', 'aliran']);
-    const idxKelas = findColIndex(['kelas', 'class']);
-    const idxPassword = findColIndex(['password', 'kata laluan', 'katalaluan', 'pass']);
-    const idxGambar = findColIndex(['gambar', 'image', 'photo', 'foto']);
+    const { idxEmel, idxKP, idxNama, idxTahun, idxKelas, idxPassword, idxGambar } =
+      resolveColumnIndices(rawCols);
 
     const parsedData: Student[] = [];
     for (let i = dataStartIndex; i < rows.length; i++) {
@@ -284,13 +344,12 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
         } else if (row.c[idx].v != null) {
           val = row.c[idx].v.toString().replace(/\.0$/, '').trim();
         }
-        if (val === '#N/A' || val.toLowerCase() === 'null' || val === '-') {
-          return '';
-        }
-        return val;
+        return sanitizeCell(val);
       };
 
       const namaVal = getVal(idxNama);
+      if (!namaVal) continue;
+
       const kpVal = getVal(idxKP);
       const emelVal = getVal(idxEmel);
       const passwordVal = getVal(idxPassword);
@@ -298,47 +357,87 @@ export async function fetchGoogleSheetData(sheetId: string = getStoredSheetId(),
       const kelasVal = getVal(idxKelas);
       const tahunVal = getVal(idxTahun);
 
-      if (namaVal && namaVal !== '') {
-        parsedData.push({
-          nama: namaVal.toUpperCase(),
-          kp: kpVal !== '' ? kpVal : 'Tiada Maklumat KP',
-          kelas: kelasVal !== '' ? kelasVal.toUpperCase() : 'TIADA KELAS',
-          tahun: standardizeTahun(tahunVal),
-          emel: emelVal !== '' ? emelVal : 'Tiada Emel DELIMa',
-          password: passwordVal !== '' ? passwordVal : 'Tiada Kata Laluan',
-          gambar: gambarVal !== '' ? gambarVal : null,
-          source: 'sheet'
-        });
-      }
+      parsedData.push({
+        nama: namaVal.toUpperCase(),
+        kp: kpVal !== '' ? kpVal : 'Tiada Maklumat KP',
+        kelas: kelasVal !== '' ? kelasVal.toUpperCase() : 'TIADA KELAS',
+        tahun: standardizeTahun(tahunVal),
+        emel: emelVal !== '' ? emelVal : 'Tiada Emel DELIMa',
+        password: passwordVal !== '' ? passwordVal : 'Tiada Kata Laluan',
+        gambar: gambarVal !== '' ? gambarVal : null,
+        source: 'sheet',
+      });
     }
 
-    return { students: parsedData, error: null };
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Ralat sambungan ke Google Sheets.';
+    if (parsedData.length > 0) {
+      return { students: parsedData, error: null };
+    }
+    throw new Error('Tiada rekod murid sah dijumpai dalam respon JSON.');
+  } catch (gvizErr: unknown) {
+    // Fallback to Google Sheets direct CSV export endpoint for Sheet4
+    try {
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${cleanId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}&_cb=${cacheBuster}`;
+      const csvRes = await fetch(csvUrl, { cache: 'no-store' });
+      if (csvRes.ok) {
+        const csvText = await csvRes.text();
+        const csvStudents = parseCSVStudents(csvText, 'sheet');
+        if (csvStudents.length > 0) {
+          return { students: csvStudents, error: null };
+        }
+      }
+    } catch {
+      // Ignore secondary error and report primary error below
+    }
+
+    const errorMsg =
+      gvizErr instanceof Error ? gvizErr.message : 'Ralat sambungan ke Google Sheets.';
     return { students: [], error: errorMsg };
   }
 }
 
-export function mergeAllStudentData(sheetStudents: Student[], localStudents: Student[]): Student[] {
+export function mergeAllStudentData(
+  sheetStudents: Student[],
+  localStudents: Student[]
+): Student[] {
   const map = new Map<string, Student>();
+  const emailToKey = new Map<string, string>();
 
-  // If no sheet students, use default demo data as base
-  const baseStudents = sheetStudents.length > 0 ? sheetStudents : DEFAULT_DEMO_STUDENTS;
-
-  baseStudents.forEach((item, index) => {
+  const upsertStudent = (item: Student, prefix: string, index: number) => {
+    const kpValid = isValidKP(item.kp);
     const kpClean = cleanKP(item.kp);
-    const hasValidKP = kpClean && !kpClean.toLowerCase().includes('tiada');
+    const emailClean = !isMissingFieldValue(item.emel) ? item.emel.trim().toLowerCase() : '';
     const nameClean = cleanName(item.nama);
-    const key = hasValidKP ? kpClean : (nameClean ? `name_${nameClean}` : `sheet_${index}`);
-    map.set(key, item);
+
+    // Replace existing record if the same DELIMa email already exists (e.g. local edit overriding sheet)
+    if (emailClean && emailToKey.has(emailClean)) {
+      const prevKey = emailToKey.get(emailClean)!;
+      map.delete(prevKey);
+    }
+
+    const key = kpValid
+      ? `kp_${kpClean}`
+      : emailClean
+      ? `email_${emailClean}`
+      : nameClean
+      ? `name_${nameClean}`
+      : `${prefix}_${index}`;
+
+    if (emailClean) {
+      emailToKey.set(emailClean, key);
+    }
+
+    map.set(key, {
+      ...item,
+      id: key,
+    });
+  };
+
+  sheetStudents.forEach((item, index) => {
+    upsertStudent(item, 'sheet', index);
   });
 
   localStudents.forEach((item, index) => {
-    const kpClean = cleanKP(item.kp);
-    const hasValidKP = kpClean && !kpClean.toLowerCase().includes('tiada');
-    const nameClean = cleanName(item.nama);
-    const key = hasValidKP ? kpClean : (nameClean ? `name_${nameClean}` : `local_${index}`);
-    map.set(key, { ...item, source: 'local' });
+    upsertStudent({ ...item, source: 'local' }, 'local', index);
   });
 
   return Array.from(map.values());
