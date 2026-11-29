@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Search, ShieldCheck, Lock } from 'lucide-react';
 import { playRepulsorCharge, playStarkClick } from '../utils/audio';
 import { SKMPLogo } from './SKMPLogo';
 
 interface HeaderProps {
-  onOpenLogin?: () => void;
-  onOpenSheetConfig?: () => void;
-  totalStudents?: number;
-  isLoading?: boolean;
+  activeTab: 'search' | 'admin';
+  onSelectTab: (tab: 'search' | 'admin') => void;
+  isAdminAuthenticated: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = () => {
+export const Header: React.FC<HeaderProps> = ({
+  activeTab,
+  onSelectTab,
+  isAdminAuthenticated,
+}) => {
   const [pulseClick, setPulseClick] = useState(false);
 
   const handleReactorClick = () => {
@@ -24,7 +27,7 @@ export const Header: React.FC<HeaderProps> = () => {
       {/* Top Tech Gradient Line */}
       <div className="h-1.5 w-full bg-gradient-to-r from-red-600 via-cyan-400 to-amber-400 animate-pulse"></div>
 
-      <div className="max-w-6xl mx-auto px-4 py-4 md:py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="max-w-6xl mx-auto px-4 py-4 md:py-5 flex flex-col md:flex-row items-center justify-between gap-4">
         
         {/* Left Side: Reactor Logo & Title */}
         <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
@@ -32,7 +35,7 @@ export const Header: React.FC<HeaderProps> = () => {
           <div
             onClick={handleReactorClick}
             title="Klik untuk cas ARC Reactor SKMP"
-            className={`relative p-1.5 rounded-full border-2 border-cyan-400/70 glow-cyan w-20 h-20 md:w-24 md:h-24 flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105 cursor-pointer reactor-pulse bg-slate-950 shrink-0 ${
+            className={`relative p-1.5 rounded-full border-2 border-cyan-400/70 glow-cyan w-16 h-16 md:w-20 md:h-20 flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105 cursor-pointer reactor-pulse bg-slate-950 shrink-0 ${
               pulseClick ? 'scale-110 ring-4 ring-cyan-400/80' : ''
             }`}
           >
@@ -42,7 +45,7 @@ export const Header: React.FC<HeaderProps> = () => {
 
             {/* Official SKMP Crest Logo with Stroke */}
             <div className="relative z-10 flex flex-col items-center justify-center">
-              <SKMPLogo size="sm" className="w-12 h-14 md:w-14 md:h-16" withStroke={true} />
+              <SKMPLogo size="sm" className="w-10 h-12 md:w-12 md:h-14" withStroke={true} />
             </div>
           </div>
 
@@ -64,14 +67,53 @@ export const Header: React.FC<HeaderProps> = () => {
           </div>
         </div>
 
-        {/* Right Side: Direct DELIMa 3.0 Portal Link */}
-        <div className="flex items-center gap-2.5">
+        {/* Right Side: Navigation Tabs & Direct DELIMa 3.0 Portal Link */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {/* Tab Switcher */}
+          <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                playStarkClick();
+                onSelectTab('search');
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs font-tech font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'search'
+                  ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
+                  : 'text-slate-300 hover:text-cyan-300 hover:bg-slate-800/70'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Carian Murid</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playStarkClick();
+                onSelectTab('admin');
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs font-tech font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'admin'
+                  ? 'bg-red-500 text-white shadow-md shadow-red-500/20'
+                  : 'text-slate-300 hover:text-red-300 hover:bg-slate-800/70'
+              }`}
+            >
+              {isAdminAuthenticated ? (
+                <ShieldCheck className="w-3.5 h-3.5" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" />
+              )}
+              <span>Admin</span>
+            </button>
+          </div>
+
           <a
             href="https://d3.delima.edu.my/"
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => playStarkClick()}
-            className="px-4 py-2.5 text-xs sm:text-sm font-tech font-bold text-amber-300 border-2 border-amber-500/50 bg-amber-950/40 hover:bg-amber-900/50 hover:border-amber-400 rounded-xl transition-all duration-200 flex items-center gap-2 glow-gold shadow-lg"
+            className="px-3.5 py-2.5 text-xs font-tech font-bold text-amber-300 border-2 border-amber-500/50 bg-amber-950/40 hover:bg-amber-900/50 hover:border-amber-400 rounded-xl transition-all duration-200 flex items-center gap-1.5 glow-gold shadow-lg"
             title="Buka Portal DELIMa 3.0 Kementerian Pendidikan Malaysia"
           >
             <ExternalLink className="w-4 h-4 text-amber-400" />

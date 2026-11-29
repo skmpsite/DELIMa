@@ -25,16 +25,16 @@ export const ControlPanelModal: React.FC<ControlPanelModalProps> = ({
     e.preventDefault();
     const pass = password.trim();
 
-    if (pass === 'Ains5012') {
-      playSuccessSound();
-      playRepulsorCharge();
-      onSuccessAuth('Ains');
-      setPassword('');
-      setError(false);
-    } else if (pass === 'Admin5012') {
+    if (pass === '1234567' || pass === 'Admin5012') {
       playSuccessSound();
       playRepulsorCharge();
       onSuccessAuth('Admin');
+      setPassword('');
+      setError(false);
+    } else if (pass === 'Ains5012') {
+      playSuccessSound();
+      playRepulsorCharge();
+      onSuccessAuth('Ains');
       setPassword('');
       setError(false);
     } else {
@@ -74,10 +74,10 @@ export const ControlPanelModal: React.FC<ControlPanelModalProps> = ({
             SK MERBAU PULAS // KAWALAN AKSES PENTADBIR
           </span>
           <h3 className="text-xl sm:text-2xl font-bold tracking-wider text-slate-100 uppercase font-tech mt-1">
-            TERMINAL J.A.R.V.I.S.
+            LOG MASUK ADMIN
           </h3>
           <p className="text-xs text-slate-400 font-tech mt-1.5 max-w-xs mx-auto">
-            Masukkan kata laluan kuasa guru (<code className="text-cyan-300 font-bold">Ains5012</code>) atau pentadbir (<code className="text-cyan-300 font-bold">Admin5012</code>) untuk capaian.
+            Masukkan kata laluan pentadbir untuk mengakses papan pemuka admin.
           </p>
         </div>
 
@@ -85,7 +85,7 @@ export const ControlPanelModal: React.FC<ControlPanelModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 font-tech flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-cyan-400" /> Kunci Akses Keselamatan
+              <KeyRound className="w-3.5 h-3.5 text-cyan-400" /> Kata Laluan Admin
             </label>
             <input
               type="password"
@@ -103,25 +103,18 @@ export const ControlPanelModal: React.FC<ControlPanelModalProps> = ({
           {error && (
             <div className="flex items-center justify-center gap-1.5 text-xs text-red-400 font-tech p-2 bg-red-950/40 border border-red-500/30 rounded-lg">
               <AlertCircle className="w-3.5 h-3.5 text-red-400" />
-              <span>Kunci akses tidak sah! Sila cuba lagi.</span>
+              <span>Kata laluan tidak sah! Sila cuba lagi.</span>
             </div>
           )}
 
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold uppercase tracking-wider rounded-xl transition-all duration-200 shadow-lg font-tech flex items-center justify-center gap-2 glow-cyan"
+              className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold uppercase tracking-wider rounded-xl transition-all duration-200 shadow-lg font-tech flex items-center justify-center gap-2 glow-cyan cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>SAHKAN PROTOKOL AKSES</span>
+              <span>LOG MASUK</span>
             </button>
-          </div>
-
-          <div className="pt-2 border-t border-slate-800 text-center">
-            <div className="text-[10px] text-slate-500 font-tech space-y-0.5">
-              <div>• Kunci Guru Ains: <span className="text-cyan-400 font-bold">Ains5012</span> (Mod Cetak Kad)</div>
-              <div>• Kunci Admin: <span className="text-red-400 font-bold">Admin5012</span> (Semua Kuasa Pangkalan Data)</div>
-            </div>
           </div>
         </form>
       </div>

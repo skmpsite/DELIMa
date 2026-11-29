@@ -16,17 +16,26 @@ import {
   FileSpreadsheet,
   Save,
   CheckCircle,
-  Sparkles
+  Sparkles,
+  BarChart3
 } from 'lucide-react';
-import { Student, UserRole, NotificationState } from '../types';
+import { Student, UserRole, NotificationState, LoginDatabaseMeta } from '../types';
 import { CardPreview } from './CardPreview';
-import { standardizeTahun, cleanKP, cleanName } from '../utils/dataService';
+import { LoginStatusDashboard } from './LoginStatusDashboard';
+import { standardizeTahun, cleanKP } from '../utils/dataService';
 import { playRepulsorCharge, playStarkClick, playSuccessSound } from '../utils/audio';
 
 interface AdminSectionProps {
   activeRole: UserRole;
   onExit: () => void;
   students: Student[];
+  loginMeta: LoginDatabaseMeta | null;
+  onUploadLoginFile: (file: File) => Promise<{
+    totalRows: number;
+    loggedInCount: number;
+    notLoggedInCount: number;
+  }>;
+  onResetLoginDatabase: () => void;
   onSaveStudent: (student: Student) => void;
   onDeleteStudent: (kp: string) => void;
   onTriggerPrint: (studentsToPrint: Student[]) => void;
@@ -37,12 +46,15 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
   activeRole,
   onExit,
   students,
+  loginMeta,
+  onUploadLoginFile,
+  onResetLoginDatabase,
   onSaveStudent,
   onDeleteStudent,
   onTriggerPrint,
   onTriggerNotification,
 }) => {
-  const [activeTab, setActiveTab] = useState<'print' | 'manage'>('print');
+  const [activeTab, setActiveTab] = useState<'loginStatus' | 'print' | 'manage'>('loginStatus');
 
   // Filter state for Print Tab
   const [tahunFilter, setTahunFilter] = useState('ALL');
@@ -313,18 +325,35 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
           className="px-4 py-2 border border-red-500/50 hover:bg-red-500/20 hover:border-red-400 rounded-xl text-red-400 font-bold uppercase text-xs tracking-wider transition-all flex items-center gap-2 glow-red self-end sm:self-auto"
         >
           <Power className="w-4 h-4" />
-          <span>Matikan Terminal</span>
+          <span>Log Keluar Admin</span>
         </button>
       </div>
 
       {/* Admin Tabs */}
-      <div className="flex gap-4 border-b border-slate-800">
+      <div className="flex flex-wrap gap-2 sm:gap-4 border-b border-slate-800">
         <button
+          type="button"
+          onClick={() => {
+            playStarkClick();
+            setActiveTab('loginStatus');
+          }}
+          className={`py-3 px-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'loginStatus'
+              ? 'border-cyan-500 text-cyan-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>STATUS LOG IN MURID</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => {
             playStarkClick();
             setActiveTab('print');
           }}
-          className={`py-3 px-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 ${
+          className={`py-3 px-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'print'
               ? 'border-cyan-500 text-cyan-400'
               : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -336,11 +365,12 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
 
         {activeRole === 'Admin' && (
           <button
+            type="button"
             onClick={() => {
               playStarkClick();
               setActiveTab('manage');
             }}
-            className={`py-3 px-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 ${
+            className={`py-3 px-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === 'manage'
                 ? 'border-cyan-500 text-cyan-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -352,7 +382,18 @@ export const AdminSection: React.FC<AdminSectionProps> = ({
         )}
       </div>
 
-      {/* TAB 1: CETAK KAD DELIMa */}
+      {/* TAB 1: STATUS LOG IN DELIMa & MUAT NAIK EXCEL */}
+      {activeTab === 'loginStatus' && (
+        <LoginStatusDashboard
+          students={students}
+          loginMeta={loginMeta}
+          onUploadLoginFile={onUploadLoginFile}
+          onResetLoginDatabase={onResetLoginDatabase}
+          onTriggerNotification={onTriggerNotification}
+        />
+      )}
+
+      {/* TAB 2: CETAK KAD DELIMa */}
       {activeTab === 'print' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left / Middle: Filter and Selection List */}

@@ -1,19 +1,26 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { StudentSearch } from './components/StudentSearch';
 import { AdminSection } from './components/AdminSection';
+import { AdminLoginPanel } from './components/AdminLoginPanel';
 import { ControlPanelModal } from './components/ControlPanelModal';
 import { GoogleSheetModal } from './components/GoogleSheetModal';
 import { NotificationModal } from './components/NotificationModal';
 import { PrintSection } from './components/PrintSection';
-import { Student, UserRole, NotificationState } from './types';
+import { Student, UserRole, NotificationState, LoginDatabaseMeta } from './types';
 import {
   DEFAULT_SHEET_NAME,
   fetchGoogleSheetData,
+  fetchBundledLoginCsvData,
+  parseExcelOrCsvLoginFile,
   getCachedSheet4Students,
   saveCachedSheet4Students,
   getLocalStudents,
   saveLocalStudents,
+  getUploadedLoginRecords,
+  saveUploadedLoginRecords,
+  clearUploadedLoginRecords,
+  getLoginDatabaseMeta,
   mergeAllStudentData,
   getStoredSheetId,
 } from './utils/dataService';
@@ -22,10 +29,16 @@ import { playJarvisBeep, playRepulsorCharge } from './utils/audio';
 export default function App() {
   const [sheetStudents, setSheetStudents] = useState<Student[]>([]);
   const [localStudents, setLocalStudents] = useState<Student[]>([]);
+  const baseLoginRef = useRef<Student[]>([]);
+  const uploadedLoginRef = useRef<Student[]>([]);
+  const [loginMeta, setLoginMeta] = useState<LoginDatabaseMeta | null>(() =>
+    getLoginDatabaseMeta()
+  );
   const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [activeTab, setActiveTab] = useState<'search' | 'admin'>('search');
   const [activeRole, setActiveRole] = useState<UserRole>('none');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isSheetModalOpen, setIsSheetModalOpen] = useState(false);
@@ -39,13 +52,26 @@ export default function App() {
     type: 'info',
   });
 
-  // Re-compile student lists (Sheet4 + LocalStorage)
-  const syncStudents = useCallback((sheetData: Student[], localData: Student[]) => {
-    const merged = mergeAllStudentData(sheetData, localData);
-    setAllStudents(merged);
-  }, []);
+  // Re-compile student lists (Sheet4 + Login CSV/Excel + LocalStorage)
+  const syncStudents = useCallback(
+    (
+      sheetData: Student[],
+      localData: Student[],
+      baseLoginData: Student[] = baseLoginRef.current,
+      uploadedLoginData: Student[] = uploadedLoginRef.current
+    ) => {
+      const merged = mergeAllStudentData(
+        sheetData,
+        localData,
+        baseLoginData,
+        uploadedLoginData
+      );
+      setAllStudents(merged);
+    },
+    []
+  );
 
-  // Fetch directly from Google Sheets (Sheet4) and merge with LocalStorage
+  // Fetch directly from Google Sheets (Sheet4), bundled DELIMa login CSV, and LocalStorage
   const loadData = useCallback(
     async (silent = false) => {
       if (!silent) {
@@ -56,6 +82,17 @@ export default function App() {
       const locals = getLocalStudents();
       setLocalStudents(locals);
 
+      const uploaded = getUploadedLoginRecords();
+      uploadedLoginRef.current = uploaded;
+      setLoginMeta(getLoginDatabaseMeta());
+
+      if (baseLoginRef.current.length === 0) {
+        const bundledLogin = await fetchBundledLoginCsvData();
+        if (bundledLogin.length > 0) {
+          baseLoginRef.current = bundledLogin;
+        }
+      }
+
       // Load cached Sheet4 data immediately on initial load for instant readiness
       let activeCached: Student[] = [];
       if (!silent) {
@@ -63,7 +100,7 @@ export default function App() {
         if (cached.length > 0) {
           activeCached = cached;
           setSheetStudents(cached);
-          syncStudents(cached, locals);
+          syncStudents(cached, locals, baseLoginRef.current, uploaded);
         }
       }
 
@@ -77,16 +114,16 @@ export default function App() {
         saveCachedSheet4Students(liveData);
         setErrorMessage(null);
         setSheetStudents(liveData);
-        syncStudents(liveData, locals);
+        syncStudents(liveData, locals, baseLoginRef.current, uploaded);
       } else {
         console.warn('Google Sheet4 fetch error:', error);
         if (activeCached.length === 0) {
           const cached = getCachedSheet4Students();
           if (cached.length > 0) {
             setSheetStudents(cached);
-            syncStudents(cached, locals);
+            syncStudents(cached, locals, baseLoginRef.current, uploaded);
           } else {
-            syncStudents([], locals);
+            syncStudents([], locals, baseLoginRef.current, uploaded);
           }
         }
         if (!silent && error) {
@@ -144,6 +181,59 @@ export default function App() {
     syncStudents(sheetStudents, updated);
   };
 
+  // Handle Excel/CSV login status upload
+  const handleUploadLoginFile = async (file: File) => {
+    const parsedRecords = await parseExcelOrCsvLoginFile(file);
+    if (parsedRecords.length === 0) {
+      throw new Error(
+        'Tiada rekod murid sah dijumpai dalam fail tersebut. Pastikan lajur NAMA dan ID DELIMa / LOG TERAKHIR wujud.'
+      );
+    }
+
+    const loggedInCount = parsedRecords.filter((r) =>
+      Boolean(r.logTerakhir && r.logTerakhir.trim())
+    ).length;
+    const notLoggedInCount = parsedRecords.length - loggedInCount;
+    const meta: LoginDatabaseMeta = {
+      fileName: file.name,
+      updatedAt: new Date().toLocaleString('ms-MY', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      totalRows: parsedRecords.length,
+      loggedInCount,
+      notLoggedInCount,
+      isCustomUpload: true,
+    };
+
+    saveUploadedLoginRecords(parsedRecords, meta);
+    uploadedLoginRef.current = parsedRecords;
+    setLoginMeta(meta);
+    syncStudents(sheetStudents, localStudents, baseLoginRef.current, parsedRecords);
+
+    return {
+      totalRows: parsedRecords.length,
+      loggedInCount,
+      notLoggedInCount,
+    };
+  };
+
+  // Reset uploaded Excel login database back to default
+  const handleResetLoginDatabase = () => {
+    clearUploadedLoginRecords();
+    uploadedLoginRef.current = [];
+    setLoginMeta(null);
+    syncStudents(sheetStudents, localStudents, baseLoginRef.current, []);
+    handleTriggerNotification({
+      title: 'DATABASE DISET SEMULA',
+      message: 'Status log in murid telah dikembalikan kepada pangkalan data asal.',
+      type: 'info',
+    });
+  };
+
   // Handle update Google Sheet ID (fetches Sheet4 directly)
   const handleUpdateSheet = async (newSheetId: string) => {
     setIsLoading(true);
@@ -190,11 +280,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 bg-tech-grid scanline-overlay flex flex-col selection:bg-cyan-500 selection:text-slate-950">
       {/* Top Header */}
-      <Header />
+      <Header
+        activeTab={activeTab}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        isAdminAuthenticated={activeRole !== 'none'}
+      />
 
       {/* Main Content Area */}
       <main id="portalApp" className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-8">
-        {activeRole === 'none' ? (
+        {activeTab === 'search' ? (
           <StudentSearch
             students={allStudents}
             onPrintSingle={(student) => handleTriggerPrint([student])}
@@ -202,14 +296,24 @@ export default function App() {
             errorMessage={errorMessage}
             onRefreshData={loadData}
           />
+        ) : activeRole === 'none' ? (
+          <AdminLoginPanel
+            onSuccessAuth={(role) => {
+              setActiveRole(role);
+            }}
+          />
         ) : (
           <AdminSection
             activeRole={activeRole}
             onExit={() => {
               playRepulsorCharge();
               setActiveRole('none');
+              setActiveTab('search');
             }}
             students={allStudents}
+            loginMeta={loginMeta}
+            onUploadLoginFile={handleUploadLoginFile}
+            onResetLoginDatabase={handleResetLoginDatabase}
             onSaveStudent={handleSaveStudent}
             onDeleteStudent={handleDeleteStudent}
             onTriggerPrint={handleTriggerPrint}
@@ -236,6 +340,7 @@ export default function App() {
         onClose={() => setIsLoginModalOpen(false)}
         onSuccessAuth={(role) => {
           setActiveRole(role);
+          setActiveTab('admin');
           setIsLoginModalOpen(false);
         }}
       />

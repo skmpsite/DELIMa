@@ -1,10 +1,15 @@
-import { Student } from '../types';
+import * as XLSX from 'xlsx';
+import { LoginDatabaseMeta, Student } from '../types';
 
 export const DEFAULT_SHEET_ID = '1gPVLWyrWRHtPO9A-e_QAOqP8_aYvU97q4thSyw0KOCw';
 export const DEFAULT_SHEET_NAME = 'Sheet4';
+export const DEFAULT_LOGIN_CSV_URL =
+  '/assets/aistudio/DELIMA-PELAJAR-SEKOLAH_KEBANGSAAN_MERBAU_PULAS-29112026_f518a118.csv';
 export const LOCAL_STORAGE_KEY = 'custom_skmp_students';
 export const SHEET4_CACHE_KEY = 'skmp_cached_sheet4_students';
 export const SHEET_CONFIG_KEY = 'skmp_sheet_id';
+export const LOGIN_UPDATES_STORAGE_KEY = 'skmp_login_updates';
+export const LOGIN_META_STORAGE_KEY = 'skmp_login_meta';
 
 export const DEFAULT_DEMO_STUDENTS: Student[] = [];
 
@@ -106,6 +111,39 @@ export function saveCachedSheet4Students(students: Student[]): void {
   }
 }
 
+export function getUploadedLoginRecords(): Student[] {
+  try {
+    const raw = localStorage.getItem(LOGIN_UPDATES_STORAGE_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+export function saveUploadedLoginRecords(
+  records: Student[],
+  meta: LoginDatabaseMeta
+): void {
+  localStorage.setItem(LOGIN_UPDATES_STORAGE_KEY, JSON.stringify(records));
+  localStorage.setItem(LOGIN_META_STORAGE_KEY, JSON.stringify(meta));
+}
+
+export function clearUploadedLoginRecords(): void {
+  localStorage.removeItem(LOGIN_UPDATES_STORAGE_KEY);
+  localStorage.removeItem(LOGIN_META_STORAGE_KEY);
+}
+
+export function getLoginDatabaseMeta(): LoginDatabaseMeta | null {
+  try {
+    const raw = localStorage.getItem(LOGIN_META_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 function parseCSVRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -179,6 +217,14 @@ function resolveColumnIndices(rawCols: string[]) {
     idxKelas: findColIndex(['kelas', 'class']),
     idxPassword: findColIndex(['password', 'kata laluan', 'katalaluan', 'pass']),
     idxGambar: findColIndex(['gambar', 'image', 'photo', 'foto']),
+    idxLogTerakhir: findColIndex([
+      'log terakhir',
+      'last login',
+      'last_login',
+      'tarikh log',
+      'log masuk terakhir',
+      'status log',
+    ]),
   };
 }
 
@@ -189,20 +235,24 @@ function sanitizeCell(raw: string | undefined): string {
   return cleaned;
 }
 
-export function parseCSVStudents(csvText: string, source: 'sheet' | 'local' = 'sheet'): Student[] {
-  const allRows = parseCSVRows(csvText);
+function parseTableRowsToStudents(
+  allRows: string[][],
+  source: 'sheet' | 'local' = 'sheet'
+): Student[] {
   if (allRows.length === 0) return [];
 
   let headerRowIdx = 0;
   let foundHeader = false;
   for (let i = 0; i < Math.min(15, allRows.length); i++) {
-    const lowerCols = allRows[i].map((c) => c.toLowerCase());
+    const lowerCols = allRows[i].map((c) => (c || '').toString().trim().toLowerCase());
     if (
       lowerCols.some(
         (t) =>
           t === 'nama' ||
+          t.includes('nama murid') ||
           t.includes('pengenalan') ||
           t.includes('emel') ||
+          t.includes('id delima') ||
           t === 'no. kp' ||
           t === 'ic'
       )
@@ -213,17 +263,30 @@ export function parseCSVStudents(csvText: string, source: 'sheet' | 'local' = 's
     }
   }
 
-  const rawCols = foundHeader ? allRows[headerRowIdx] : allRows[0];
+  const rawCols = (foundHeader ? allRows[headerRowIdx] : allRows[0]).map((c) =>
+    (c || '').toString().trim()
+  );
   const dataStartIndex = foundHeader ? headerRowIdx + 1 : 0;
-  const { idxEmel, idxKP, idxNama, idxTahun, idxKelas, idxPassword, idxGambar } =
-    resolveColumnIndices(rawCols);
+  const {
+    idxEmel,
+    idxKP,
+    idxNama,
+    idxTahun,
+    idxKelas,
+    idxPassword,
+    idxGambar,
+    idxLogTerakhir,
+  } = resolveColumnIndices(rawCols);
 
   const parsedData: Student[] = [];
   for (let i = dataStartIndex; i < allRows.length; i++) {
     const row = allRows[i];
     if (!row || row.length === 0) continue;
 
-    const getVal = (idx: number) => (idx >= 0 && idx < row.length ? sanitizeCell(row[idx]) : '');
+    const getVal = (idx: number) =>
+      idx >= 0 && idx < row.length
+        ? sanitizeCell(row[idx] != null ? String(row[idx]) : '')
+        : '';
 
     const namaVal = getVal(idxNama);
     if (!namaVal) continue;
@@ -234,6 +297,7 @@ export function parseCSVStudents(csvText: string, source: 'sheet' | 'local' = 's
     const gambarVal = getVal(idxGambar);
     const kelasVal = getVal(idxKelas);
     const tahunVal = getVal(idxTahun);
+    const logVal = getVal(idxLogTerakhir);
 
     parsedData.push({
       nama: namaVal.toUpperCase(),
@@ -242,12 +306,61 @@ export function parseCSVStudents(csvText: string, source: 'sheet' | 'local' = 's
       tahun: standardizeTahun(tahunVal),
       emel: emelVal !== '' ? emelVal : 'Tiada Emel DELIMa',
       password: passwordVal !== '' ? passwordVal : 'Tiada Kata Laluan',
+      logTerakhir: logVal !== '' ? logVal : null,
       gambar: gambarVal !== '' ? gambarVal : null,
       source,
     });
   }
 
   return parsedData;
+}
+
+export function parseCSVStudents(
+  csvText: string,
+  source: 'sheet' | 'local' = 'sheet'
+): Student[] {
+  const allRows = parseCSVRows(csvText);
+  return parseTableRowsToStudents(allRows, source);
+}
+
+export async function fetchBundledLoginCsvData(): Promise<Student[]> {
+  try {
+    const response = await fetch(DEFAULT_LOGIN_CSV_URL, { cache: 'no-store' });
+    if (!response.ok) return [];
+    const csvText = await response.text();
+    return parseCSVStudents(csvText, 'sheet');
+  } catch (e) {
+    console.warn('Gagal membaca fail CSV log masuk lalai:', e);
+    return [];
+  }
+}
+
+export async function parseExcelOrCsvLoginFile(file: File): Promise<Student[]> {
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.csv')) {
+    const text = await file.text();
+    return parseCSVStudents(text, 'sheet');
+  }
+
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) {
+    throw new Error('Fail Excel tidak mengandungi sebarang helaian kerja (sheet).');
+  }
+
+  const worksheet = workbook.Sheets[firstSheetName];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+    header: 1,
+    raw: false,
+    defval: '',
+  });
+
+  const normalizedRows: string[][] = rows.map((row) =>
+    Array.isArray(row) ? row.map((cell) => (cell != null ? String(cell).trim() : '')) : []
+  );
+
+  return parseTableRowsToStudents(normalizedRows, 'sheet');
 }
 
 export async function fetchGoogleSheetData(
@@ -328,8 +441,16 @@ export async function fetchGoogleSheetData(
       }
     }
 
-    const { idxEmel, idxKP, idxNama, idxTahun, idxKelas, idxPassword, idxGambar } =
-      resolveColumnIndices(rawCols);
+    const {
+      idxEmel,
+      idxKP,
+      idxNama,
+      idxTahun,
+      idxKelas,
+      idxPassword,
+      idxGambar,
+      idxLogTerakhir,
+    } = resolveColumnIndices(rawCols);
 
     const parsedData: Student[] = [];
     for (let i = dataStartIndex; i < rows.length; i++) {
@@ -356,6 +477,7 @@ export async function fetchGoogleSheetData(
       const gambarVal = getVal(idxGambar);
       const kelasVal = getVal(idxKelas);
       const tahunVal = getVal(idxTahun);
+      const logVal = getVal(idxLogTerakhir);
 
       parsedData.push({
         nama: namaVal.toUpperCase(),
@@ -364,6 +486,7 @@ export async function fetchGoogleSheetData(
         tahun: standardizeTahun(tahunVal),
         emel: emelVal !== '' ? emelVal : 'Tiada Emel DELIMa',
         password: passwordVal !== '' ? passwordVal : 'Tiada Kata Laluan',
+        logTerakhir: logVal !== '' ? logVal : null,
         gambar: gambarVal !== '' ? gambarVal : null,
         source: 'sheet',
       });
@@ -397,10 +520,13 @@ export async function fetchGoogleSheetData(
 
 export function mergeAllStudentData(
   sheetStudents: Student[],
-  localStudents: Student[]
+  localStudents: Student[],
+  baseLoginRecords: Student[] = [],
+  uploadedLoginRecords: Student[] = []
 ): Student[] {
   const map = new Map<string, Student>();
   const emailToKey = new Map<string, string>();
+  const nameToKey = new Map<string, string>();
 
   const upsertStudent = (item: Student, prefix: string, index: number) => {
     const kpValid = isValidKP(item.kp);
@@ -411,7 +537,11 @@ export function mergeAllStudentData(
     // Replace existing record if the same DELIMa email already exists (e.g. local edit overriding sheet)
     if (emailClean && emailToKey.has(emailClean)) {
       const prevKey = emailToKey.get(emailClean)!;
+      const existing = map.get(prevKey);
       map.delete(prevKey);
+      if (existing?.logTerakhir && !item.logTerakhir) {
+        item = { ...item, logTerakhir: existing.logTerakhir };
+      }
     }
 
     const key = kpValid
@@ -425,6 +555,9 @@ export function mergeAllStudentData(
     if (emailClean) {
       emailToKey.set(emailClean, key);
     }
+    if (nameClean) {
+      nameToKey.set(nameClean, key);
+    }
 
     map.set(key, {
       ...item,
@@ -432,8 +565,59 @@ export function mergeAllStudentData(
     });
   };
 
+  const applyLoginRecord = (
+    item: Student,
+    prefix: string,
+    index: number,
+    authoritative: boolean
+  ) => {
+    const kpValid = isValidKP(item.kp);
+    const kpClean = cleanKP(item.kp);
+    const emailClean = !isMissingFieldValue(item.emel) ? item.emel.trim().toLowerCase() : '';
+    const nameClean = cleanName(item.nama);
+
+    let matchKey: string | undefined;
+    if (kpValid && map.has(`kp_${kpClean}`)) {
+      matchKey = `kp_${kpClean}`;
+    } else if (emailClean && emailToKey.has(emailClean)) {
+      matchKey = emailToKey.get(emailClean);
+    } else if (nameClean && nameToKey.has(nameClean)) {
+      matchKey = nameToKey.get(nameClean);
+    }
+
+    if (matchKey && map.has(matchKey)) {
+      const existing = map.get(matchKey)!;
+      map.set(matchKey, {
+        ...existing,
+        kelas:
+          authoritative && item.kelas && item.kelas !== 'TIADA KELAS'
+            ? item.kelas
+            : existing.kelas,
+        tahun:
+          authoritative && item.tahun && item.tahun !== 'TIADA TAHUN'
+            ? item.tahun
+            : existing.tahun,
+        logTerakhir: authoritative
+          ? item.logTerakhir ?? null
+          : item.logTerakhir || existing.logTerakhir || null,
+      });
+    } else {
+      upsertStudent(item, prefix, index);
+    }
+  };
+
   sheetStudents.forEach((item, index) => {
     upsertStudent(item, 'sheet', index);
+  });
+
+  // Enrich with default DELIMa login CSV records (exact timestamps)
+  baseLoginRecords.forEach((item, index) => {
+    applyLoginRecord(item, 'loginbase', index, false);
+  });
+
+  // Apply Admin-uploaded Excel/CSV login updates authoritatively
+  uploadedLoginRecords.forEach((item, index) => {
+    applyLoginRecord(item, 'loginupload', index, true);
   });
 
   localStudents.forEach((item, index) => {

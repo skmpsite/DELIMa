@@ -6,8 +6,18 @@ export interface Student {
   tahun: string;
   emel: string;
   password: string;
+  logTerakhir?: string | null;
   gambar?: string | null;
   source?: 'sheet' | 'local' | 'demo';
+}
+
+export interface LoginDatabaseMeta {
+  fileName: string;
+  updatedAt: string;
+  totalRows: number;
+  loggedInCount: number;
+  notLoggedInCount: number;
+  isCustomUpload: boolean;
 }
 
 export type UserRole = 'none' | 'Ains' | 'Admin';
