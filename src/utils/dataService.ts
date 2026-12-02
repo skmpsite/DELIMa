@@ -4,7 +4,7 @@ import { LoginDatabaseMeta, Student } from '../types';
 export const DEFAULT_SHEET_ID = '1gPVLWyrWRHtPO9A-e_QAOqP8_aYvU97q4thSyw0KOCw';
 export const DEFAULT_SHEET_NAME = 'Sheet4';
 export const DEFAULT_LOGIN_CSV_URL =
-  '/assets/aistudio/DELIMA-PELAJAR-SEKOLAH_KEBANGSAAN_MERBAU_PULAS-29112026_f518a118.csv';
+  '/assets/aistudio/DELIMA-PELAJAR-SEKOLAH_KEBANGSAAN_MERBAU_PULAS-02122026_f23fc351.csv';
 export const LOCAL_STORAGE_KEY = 'custom_skmp_students';
 export const SHEET4_CACHE_KEY = 'skmp_cached_sheet4_students';
 export const SHEET_CONFIG_KEY = 'skmp_sheet_id';
@@ -268,7 +268,7 @@ function resolveColumnIndices(rawCols: string[]) {
   };
 
   return {
-    idxEmel: findColIndex(['id delima (emel)', 'id delima', 'email', 'emel', 'delima']),
+    idxEmel: findColIndex(['id delima (emel)', 'id delima', 'e-mel', 'email', 'emel', 'delima']),
     idxKP: findColIndex(['no. kad pengenalan', 'no. pengenalan', 'no. kp', 'kad pengenalan', 'sijil lahir', 'ic', 'kp']),
     idxNama: findColIndex(['nama murid', 'nama penuh', 'nama', 'name']),
     idxTahun: findColIndex(['tahun/tingkatan', 'tahun/tingk', 'tahun', 'tingkatan', 'tingk', 'kod kelas', 'grade', 'level', 'aliran']),
@@ -279,9 +279,13 @@ function resolveColumnIndices(rawCols: string[]) {
       'log terakhir',
       'last login',
       'last_login',
+      'last seen',
       'tarikh log',
       'terakhir log',
       'log masuk terakhir',
+      'log masuk',
+      'status log in',
+      'status login',
       'status log',
     ]),
   };
@@ -336,23 +340,26 @@ function parseTableRowsToStudents(
 
   let headerRowIdx = 0;
   let foundHeader = false;
+  let bestScore = 0;
   for (let i = 0; i < Math.min(15, allRows.length); i++) {
-    const lowerCols = allRows[i].map((c) => (c || '').toString().trim().toLowerCase());
-    if (
-      lowerCols.some(
-        (t) =>
-          t === 'nama' ||
-          t.includes('nama murid') ||
-          t.includes('pengenalan') ||
-          t.includes('emel') ||
-          t.includes('id delima') ||
-          t === 'no. kp' ||
-          t === 'ic'
-      )
-    ) {
+    const lowerCols = allRows[i]
+      .map((c) => (c || '').toString().trim().toLowerCase())
+      .filter((t) => t !== '');
+    if (lowerCols.length < 2) continue;
+
+    let score = 0;
+    if (lowerCols.some((t) => t === 'nama' || t === 'nama murid' || t === 'nama penuh' || t === 'name')) score += 2;
+    else if (lowerCols.some((t) => t.includes('nama'))) score += 1;
+
+    if (lowerCols.some((t) => t === 'id delima' || t === 'emel' || t === 'email' || t.includes('id delima'))) score += 2;
+    if (lowerCols.some((t) => t === 'kelas' || t === 'class' || t === 'kod kelas')) score += 1;
+    if (lowerCols.some((t) => t.includes('log terakhir') || t.includes('last login') || t.includes('status log'))) score += 2;
+    if (lowerCols.some((t) => t.includes('pengenalan') || t === 'no. kp' || t === 'ic' || t === 'moeis id')) score += 1;
+
+    if (score > bestScore && score >= 2) {
+      bestScore = score;
       headerRowIdx = i;
       foundHeader = true;
-      break;
     }
   }
 
@@ -709,6 +716,15 @@ export function mergeAllStudentData(
       const existing = map.get(matchKey)!;
       map.set(matchKey, {
         ...existing,
+        nama: authoritative && item.nama ? item.nama : existing.nama,
+        emel:
+          authoritative && item.emel && item.emel !== 'Tiada Emel DELIMa'
+            ? item.emel
+            : existing.emel,
+        password:
+          authoritative && item.password && item.password !== 'Tiada Kata Laluan'
+            ? item.password
+            : existing.password,
         kelas:
           authoritative && item.kelas && item.kelas !== 'TIADA KELAS'
             ? item.kelas

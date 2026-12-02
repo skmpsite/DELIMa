@@ -344,7 +344,7 @@ export const LoginStatusDashboard: React.FC<LoginStatusDashboardProps> = ({
                   <strong className="text-emerald-400">
                     {loginMeta?.isCustomUpload
                       ? `${loginMeta.fileName} (Dimuat naik ${loginMeta.updatedAt})`
-                      : 'Database DELIMa SKMP (29/11/2026 & Sheet4)'}
+                      : 'Database DELIMa SKMP (02/12/2026 & Sheet4)'}
                   </strong>
                 </span>
               </div>
@@ -355,7 +355,7 @@ export const LoginStatusDashboard: React.FC<LoginStatusDashboardProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,.xls,.csv"
+              accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={handleFileChange}
               className="hidden"
             />
