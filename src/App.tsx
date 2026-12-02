@@ -28,9 +28,13 @@ import { playJarvisBeep, playRepulsorCharge } from './utils/audio';
 
 export default function App() {
   const [sheetStudents, setSheetStudents] = useState<Student[]>([]);
-  const [localStudents, setLocalStudents] = useState<Student[]>([]);
+  const [localStudents, setLocalStudents] = useState<Student[]>(() => getLocalStudents());
+  const sheetStudentsRef = useRef<Student[]>([]);
+  const localStudentsRef = useRef<Student[]>(localStudents);
   const baseLoginRef = useRef<Student[]>([]);
-  const uploadedLoginRef = useRef<Student[]>([]);
+  const uploadedLoginRef = useRef<Student[]>(getUploadedLoginRecords());
+  const isUploadingRef = useRef<boolean>(false);
+  const lastUploadAtRef = useRef<number>(0);
   const [loginMeta, setLoginMeta] = useState<LoginDatabaseMeta | null>(() =>
     getLoginDatabaseMeta()
   );
@@ -80,11 +84,8 @@ export default function App() {
       }
 
       const locals = getLocalStudents();
+      localStudentsRef.current = locals;
       setLocalStudents(locals);
-
-      const uploaded = getUploadedLoginRecords();
-      uploadedLoginRef.current = uploaded;
-      setLoginMeta(getLoginDatabaseMeta());
 
       if (baseLoginRef.current.length === 0) {
         const bundledLogin = await fetchBundledLoginCsvData();
@@ -99,8 +100,14 @@ export default function App() {
         const cached = getCachedSheet4Students();
         if (cached.length > 0) {
           activeCached = cached;
+          sheetStudentsRef.current = cached;
           setSheetStudents(cached);
-          syncStudents(cached, locals, baseLoginRef.current, uploaded);
+          syncStudents(
+            cached,
+            localStudentsRef.current,
+            baseLoginRef.current,
+            uploadedLoginRef.current
+          );
         }
       }
 
@@ -110,20 +117,29 @@ export default function App() {
         DEFAULT_SHEET_NAME
       );
 
+      // Always read the latest uploaded login records AFTER awaits so concurrent Excel uploads are never overwritten
+      const latestUploaded = uploadedLoginRef.current;
+      const latestLocals = localStudentsRef.current;
+
       if (!error && liveData.length > 0) {
         saveCachedSheet4Students(liveData);
         setErrorMessage(null);
+        sheetStudentsRef.current = liveData;
         setSheetStudents(liveData);
-        syncStudents(liveData, locals, baseLoginRef.current, uploaded);
+        syncStudents(liveData, latestLocals, baseLoginRef.current, latestUploaded);
       } else {
         console.warn('Google Sheet4 fetch error:', error);
         if (activeCached.length === 0) {
-          const cached = getCachedSheet4Students();
-          if (cached.length > 0) {
-            setSheetStudents(cached);
-            syncStudents(cached, locals, baseLoginRef.current, uploaded);
+          const fallbackSheet =
+            sheetStudentsRef.current.length > 0
+              ? sheetStudentsRef.current
+              : getCachedSheet4Students();
+          if (fallbackSheet.length > 0) {
+            sheetStudentsRef.current = fallbackSheet;
+            setSheetStudents(fallbackSheet);
+            syncStudents(fallbackSheet, latestLocals, baseLoginRef.current, latestUploaded);
           } else {
-            syncStudents([], locals, baseLoginRef.current, uploaded);
+            syncStudents([], latestLocals, baseLoginRef.current, latestUploaded);
           }
         }
         if (!silent && error) {
@@ -141,14 +157,18 @@ export default function App() {
   useEffect(() => {
     loadData();
 
-    // Auto-refresh when user switches back to the tab/window
+    // Auto-refresh when user switches back to the tab/window (skip right after Excel upload)
     const handleFocus = () => {
+      if (isUploadingRef.current || Date.now() - lastUploadAtRef.current < 3000) {
+        return;
+      }
       loadData(true);
     };
     window.addEventListener('focus', handleFocus);
 
     // Auto-polling interval: check Google Sheets every 30 seconds
     const interval = setInterval(() => {
+      if (isUploadingRef.current) return;
       loadData(true);
     }, 30000);
 
@@ -160,73 +180,109 @@ export default function App() {
 
   // Handle saving new or edited student in local storage
   const handleSaveStudent = (newStudent: Student) => {
-    const existingIndex = localStudents.findIndex((s) => s.kp === newStudent.kp);
+    const currentLocals = localStudentsRef.current;
+    const existingIndex = currentLocals.findIndex((s) => s.kp === newStudent.kp);
     let updated: Student[];
     if (existingIndex > -1) {
-      updated = [...localStudents];
+      updated = [...currentLocals];
       updated[existingIndex] = newStudent;
     } else {
-      updated = [newStudent, ...localStudents];
+      updated = [newStudent, ...currentLocals];
     }
+    localStudentsRef.current = updated;
     setLocalStudents(updated);
     saveLocalStudents(updated);
-    syncStudents(sheetStudents, updated);
+    syncStudents(
+      sheetStudentsRef.current,
+      updated,
+      baseLoginRef.current,
+      uploadedLoginRef.current
+    );
   };
 
   // Handle deleting student in local storage
   const handleDeleteStudent = (kp: string) => {
-    const updated = localStudents.filter((s) => s.kp !== kp);
+    const updated = localStudentsRef.current.filter((s) => s.kp !== kp);
+    localStudentsRef.current = updated;
     setLocalStudents(updated);
     saveLocalStudents(updated);
-    syncStudents(sheetStudents, updated);
+    syncStudents(
+      sheetStudentsRef.current,
+      updated,
+      baseLoginRef.current,
+      uploadedLoginRef.current
+    );
   };
 
   // Handle Excel/CSV login status upload
   const handleUploadLoginFile = async (file: File) => {
-    const parsedRecords = await parseExcelOrCsvLoginFile(file);
-    if (parsedRecords.length === 0) {
-      throw new Error(
-        'Tiada rekod murid sah dijumpai dalam fail tersebut. Pastikan lajur NAMA dan ID DELIMa / LOG TERAKHIR wujud.'
+    isUploadingRef.current = true;
+    try {
+      const parsedRecords = await parseExcelOrCsvLoginFile(file);
+      if (parsedRecords.length === 0) {
+        throw new Error(
+          'Tiada rekod murid sah dijumpai dalam fail tersebut. Pastikan lajur NAMA dan ID DELIMa / LOG TERAKHIR wujud.'
+        );
+      }
+
+      const loggedInCount = parsedRecords.filter((r) =>
+        Boolean(r.logTerakhir && r.logTerakhir.trim())
+      ).length;
+      const notLoggedInCount = parsedRecords.length - loggedInCount;
+      const meta: LoginDatabaseMeta = {
+        fileName: file.name,
+        updatedAt: new Date().toLocaleString('ms-MY', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        totalRows: parsedRecords.length,
+        loggedInCount,
+        notLoggedInCount,
+        isCustomUpload: true,
+      };
+
+      uploadedLoginRef.current = parsedRecords;
+      lastUploadAtRef.current = Date.now();
+      setLoginMeta(meta);
+
+      const baseSheetData =
+        sheetStudentsRef.current.length > 0
+          ? sheetStudentsRef.current
+          : getCachedSheet4Students();
+      syncStudents(
+        baseSheetData,
+        localStudentsRef.current,
+        baseLoginRef.current,
+        parsedRecords
       );
+
+      saveUploadedLoginRecords(parsedRecords, meta);
+
+      return {
+        totalRows: parsedRecords.length,
+        loggedInCount,
+        notLoggedInCount,
+      };
+    } finally {
+      isUploadingRef.current = false;
+      lastUploadAtRef.current = Date.now();
     }
-
-    const loggedInCount = parsedRecords.filter((r) =>
-      Boolean(r.logTerakhir && r.logTerakhir.trim())
-    ).length;
-    const notLoggedInCount = parsedRecords.length - loggedInCount;
-    const meta: LoginDatabaseMeta = {
-      fileName: file.name,
-      updatedAt: new Date().toLocaleString('ms-MY', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      totalRows: parsedRecords.length,
-      loggedInCount,
-      notLoggedInCount,
-      isCustomUpload: true,
-    };
-
-    saveUploadedLoginRecords(parsedRecords, meta);
-    uploadedLoginRef.current = parsedRecords;
-    setLoginMeta(meta);
-    syncStudents(sheetStudents, localStudents, baseLoginRef.current, parsedRecords);
-
-    return {
-      totalRows: parsedRecords.length,
-      loggedInCount,
-      notLoggedInCount,
-    };
   };
 
   // Reset uploaded Excel login database back to default
   const handleResetLoginDatabase = () => {
     clearUploadedLoginRecords();
     uploadedLoginRef.current = [];
+    lastUploadAtRef.current = Date.now();
     setLoginMeta(null);
-    syncStudents(sheetStudents, localStudents, baseLoginRef.current, []);
+    const baseSheetData =
+      sheetStudentsRef.current.length > 0
+        ? sheetStudentsRef.current
+        : getCachedSheet4Students();
+    syncStudents(baseSheetData, localStudentsRef.current, baseLoginRef.current, []);
     handleTriggerNotification({
       title: 'DATABASE DISET SEMULA',
       message: 'Status log in murid telah dikembalikan kepada pangkalan data asal.',
@@ -246,8 +302,14 @@ export default function App() {
         saveCachedSheet4Students(students);
       }
     }
+    sheetStudentsRef.current = students;
     setSheetStudents(students);
-    syncStudents(students, localStudents);
+    syncStudents(
+      students,
+      localStudentsRef.current,
+      baseLoginRef.current,
+      uploadedLoginRef.current
+    );
     setIsLoading(false);
   };
 

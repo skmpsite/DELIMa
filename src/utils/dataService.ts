@@ -71,10 +71,12 @@ export function cleanKP(str: string | undefined): string {
 }
 
 export function getStoredSheetId(): string {
+  if (typeof localStorage === 'undefined') return DEFAULT_SHEET_ID;
   return localStorage.getItem(SHEET_CONFIG_KEY) || DEFAULT_SHEET_ID;
 }
 
 export function setStoredSheetId(sheetId: string): void {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem(SHEET_CONFIG_KEY, sheetId.trim());
 }
 
@@ -90,7 +92,11 @@ export function getLocalStudents(): Student[] {
 }
 
 export function saveLocalStudents(students: Student[]): void {
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(students));
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(students));
+  } catch (e) {
+    console.warn('Gagal menyimpan data murid tempatan:', e);
+  }
 }
 
 export function getCachedSheet4Students(): Student[] {
@@ -124,9 +130,35 @@ export function getUploadedLoginRecords(): Student[] {
 export function saveUploadedLoginRecords(
   records: Student[],
   meta: LoginDatabaseMeta
-): void {
-  localStorage.setItem(LOGIN_UPDATES_STORAGE_KEY, JSON.stringify(records));
-  localStorage.setItem(LOGIN_META_STORAGE_KEY, JSON.stringify(meta));
+): boolean {
+  const compactRecords = records.map((r) => ({
+    nama: r.nama,
+    kp: r.kp,
+    kelas: r.kelas,
+    tahun: r.tahun,
+    emel: r.emel,
+    password: 'Tiada Kata Laluan',
+    logTerakhir: r.logTerakhir ?? null,
+    gambar: null,
+    source: 'sheet' as const,
+  }));
+
+  try {
+    localStorage.setItem(LOGIN_UPDATES_STORAGE_KEY, JSON.stringify(compactRecords));
+    localStorage.setItem(LOGIN_META_STORAGE_KEY, JSON.stringify(meta));
+    return true;
+  } catch (e) {
+    console.warn('Gagal menyimpan rekod log in ke localStorage (mungkin kuota penuh):', e);
+    try {
+      // Clear cached Sheet4 first to free quota and retry once
+      localStorage.removeItem(SHEET4_CACHE_KEY);
+      localStorage.setItem(LOGIN_UPDATES_STORAGE_KEY, JSON.stringify(compactRecords));
+      localStorage.setItem(LOGIN_META_STORAGE_KEY, JSON.stringify(meta));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 
 export function clearUploadedLoginRecords(): void {
@@ -144,6 +176,31 @@ export function getLoginDatabaseMeta(): LoginDatabaseMeta | null {
   }
 }
 
+function detectCSVDelimiter(normalizedText: string): string {
+  const firstLineEnd = normalizedText.search(/\r?\n/);
+  const sampleLine = firstLineEnd >= 0 ? normalizedText.slice(0, firstLineEnd) : normalizedText;
+
+  let commaCount = 0;
+  let semiCount = 0;
+  let tabCount = 0;
+  let inQuotes = false;
+
+  for (let i = 0; i < sampleLine.length; i++) {
+    const ch = sampleLine[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes) {
+      if (ch === ',') commaCount++;
+      else if (ch === ';') semiCount++;
+      else if (ch === '\t') tabCount++;
+    }
+  }
+
+  if (semiCount > commaCount && semiCount >= tabCount) return ';';
+  if (tabCount > commaCount && tabCount > semiCount) return '\t';
+  return ',';
+}
+
 function parseCSVRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -151,6 +208,7 @@ function parseCSVRows(csvText: string): string[][] {
   let inQuotes = false;
 
   const normalizedText = csvText.replace(/^\uFEFF/, '');
+  const delimiter = detectCSVDelimiter(normalizedText);
 
   for (let i = 0; i < normalizedText.length; i++) {
     const ch = normalizedText[i];
@@ -168,7 +226,7 @@ function parseCSVRows(csvText: string): string[][] {
     } else {
       if (ch === '"') {
         inQuotes = true;
-      } else if (ch === ',') {
+      } else if (ch === delimiter) {
         currentRow.push(currentField.trim());
         currentField = '';
       } else if (ch === '\r' && next === '\n') {
@@ -222,6 +280,7 @@ function resolveColumnIndices(rawCols: string[]) {
       'last login',
       'last_login',
       'tarikh log',
+      'terakhir log',
       'log masuk terakhir',
       'status log',
     ]),
@@ -232,6 +291,40 @@ function sanitizeCell(raw: string | undefined): string {
   if (!raw) return '';
   const cleaned = raw.trim();
   if (isMissingFieldValue(cleaned)) return '';
+  return cleaned;
+}
+
+function sanitizeLogTerakhirValue(raw: string | undefined): string {
+  const cleaned = sanitizeCell(raw);
+  if (!cleaned) return '';
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === 'belum' ||
+    lower === 'belum log in' ||
+    lower === 'belum log masuk' ||
+    lower === 'tiada' ||
+    lower === 'never' ||
+    lower === 'none' ||
+    lower === 'false' ||
+    lower === '0'
+  ) {
+    return '';
+  }
+
+  // Convert Excel serial date numbers (e.g. 46356.83861) into readable timestamps
+  if (/^\d{5}(\.\d+)?$/.test(cleaned)) {
+    const serial = Number(cleaned);
+    if (serial >= 30000 && serial <= 80000) {
+      const parsed = XLSX.SSF.parse_date_code(serial);
+      if (parsed && parsed.y && parsed.m && parsed.d) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${parsed.y}-${pad(parsed.m)}-${pad(parsed.d)} ${pad(parsed.H || 0)}:${pad(
+          parsed.M || 0
+        )}:${pad(parsed.S || 0)}`;
+      }
+    }
+  }
+
   return cleaned;
 }
 
@@ -297,7 +390,7 @@ function parseTableRowsToStudents(
     const gambarVal = getVal(idxGambar);
     const kelasVal = getVal(idxKelas);
     const tahunVal = getVal(idxTahun);
-    const logVal = getVal(idxLogTerakhir);
+    const logVal = sanitizeLogTerakhirValue(getVal(idxLogTerakhir));
 
     parsedData.push({
       nama: namaVal.toUpperCase(),
@@ -335,6 +428,17 @@ export async function fetchBundledLoginCsvData(): Promise<Student[]> {
   }
 }
 
+function formatExcelCellValue(cell: unknown): string {
+  if (cell == null) return '';
+  if (cell instanceof Date && !Number.isNaN(cell.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${cell.getFullYear()}-${pad(cell.getMonth() + 1)}-${pad(cell.getDate())} ${pad(
+      cell.getHours()
+    )}:${pad(cell.getMinutes())}:${pad(cell.getSeconds())}`;
+  }
+  return String(cell).trim();
+}
+
 export async function parseExcelOrCsvLoginFile(file: File): Promise<Student[]> {
   const lowerName = file.name.toLowerCase();
   if (lowerName.endsWith('.csv')) {
@@ -343,24 +447,33 @@ export async function parseExcelOrCsvLoginFile(file: File): Promise<Student[]> {
   }
 
   const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
+  const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+  if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
     throw new Error('Fail Excel tidak mengandungi sebarang helaian kerja (sheet).');
   }
 
-  const worksheet = workbook.Sheets[firstSheetName];
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-    header: 1,
-    raw: false,
-    defval: '',
-  });
+  for (const sheetName of workbook.SheetNames) {
+    const worksheet = workbook.Sheets[sheetName];
+    if (!worksheet) continue;
 
-  const normalizedRows: string[][] = rows.map((row) =>
-    Array.isArray(row) ? row.map((cell) => (cell != null ? String(cell).trim() : '')) : []
-  );
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+      header: 1,
+      raw: false,
+      dateNF: 'yyyy-mm-dd hh:mm:ss',
+      defval: '',
+    });
 
-  return parseTableRowsToStudents(normalizedRows, 'sheet');
+    const normalizedRows: string[][] = rows.map((row) =>
+      Array.isArray(row) ? row.map((cell) => formatExcelCellValue(cell)) : []
+    );
+
+    const parsed = parseTableRowsToStudents(normalizedRows, 'sheet');
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  }
+
+  return [];
 }
 
 export async function fetchGoogleSheetData(
@@ -551,6 +664,13 @@ export function mergeAllStudentData(
       : nameClean
       ? `name_${nameClean}`
       : `${prefix}_${index}`;
+
+    if (map.has(key)) {
+      const existingByKey = map.get(key);
+      if (existingByKey?.logTerakhir && !item.logTerakhir) {
+        item = { ...item, logTerakhir: existingByKey.logTerakhir };
+      }
+    }
 
     if (emailClean) {
       emailToKey.set(emailClean, key);
